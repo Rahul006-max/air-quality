@@ -1,6 +1,6 @@
 "use client";
 
-import { Moon, ShieldCheck, Sun } from "lucide-react";
+import { Moon, Sun, Wind } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AirPlanView } from "@/components/AirPlanView";
 import { AqiCard } from "@/components/AqiCard";
@@ -46,9 +46,36 @@ const DEFAULT_AQI: AqiData = {
   city: "Delhi",
 };
 
+function getAccentTokens(aqi: number, isDark: boolean) {
+  let accent = "#d23a3a";
+  let soft = "#fbd5d5";
+
+  if (aqi <= 50) {
+    accent = "#1f8a5b";
+    soft = "#d9f3e6";
+  } else if (aqi <= 100) {
+    accent = "#6fae2f";
+    soft = "#e6f3cf";
+  } else if (aqi <= 200) {
+    accent = "#e0a100";
+    soft = "#fdf3d2";
+  } else if (aqi <= 300) {
+    accent = "#e8702a";
+    soft = "#fde2d0";
+  } else if (aqi <= 400) {
+    accent = "#d23a3a";
+    soft = "#fbd5d5";
+  } else {
+    accent = "#8c2a7a";
+    soft = "#f1d3ea";
+  }
+
+  return { accent, soft: isDark ? "#2b2a14" : soft };
+}
+
 export default function HomePage() {
   const [language, setLanguage] = useState<Language>("en");
-  const [dark, setDark] = useState(true);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [profile, setProfile] = useState<HouseholdProfile>(DEFAULT_PROFILE);
   const [aqiData, setAqiData] = useState<AqiData>(DEFAULT_AQI);
   const [aqiNotice, setAqiNotice] = useState<string | undefined>(undefined);
@@ -63,6 +90,19 @@ export default function HomePage() {
   const [loadingPlan, setLoadingPlan] = useState(false);
 
   const t = UI_COPY[language];
+  const isDark = theme === "dark";
+
+  // Apply explicit data-theme attribute (defaults to light)
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
+
+  // Sync dynamic --accent and --accent-soft CSS variables with current AQI
+  useEffect(() => {
+    const { accent, soft } = getAccentTokens(aqiData.aqi, isDark);
+    document.documentElement.style.setProperty("--accent", accent);
+    document.documentElement.style.setProperty("--accent-soft", soft);
+  }, [aqiData.aqi, isDark]);
 
   // Hydrate saved profile from localStorage
   useEffect(() => {
@@ -89,10 +129,6 @@ export default function HomePage() {
     }
   };
 
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-  }, [dark]);
-
   const fetchAqi = useCallback(
     async (opts?: { city?: string; lat?: number; lon?: number }) => {
       setLoadingAqi(true);
@@ -111,7 +147,6 @@ export default function HomePage() {
           const json = await res.json();
           if (json?.data) {
             setAqiData((prev) => {
-              // If user manually adjusted AQI and live WAQI wasn't found for the same city, keep their manual AQI
               const sameCity =
                 prev.city.toLowerCase() === json.data.city.toLowerCase();
               if (
@@ -195,8 +230,21 @@ export default function HomePage() {
     }));
   };
 
-  const generatePlan = async (targetLang: Language = language) => {
+  const scrollToElement = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const generatePlan = async (
+    targetLang: Language = language,
+    scrollToPlan = false
+  ) => {
     setLoadingPlan(true);
+    if (scrollToPlan) {
+      setTimeout(() => scrollToElement("air-plan-section"), 50);
+    }
     try {
       const res = await fetch("/api/plan", {
         method: "POST",
@@ -212,6 +260,9 @@ export default function HomePage() {
         setPlan(data.plan);
         setPlanMode(data.mode);
         setPlanNotice(data.notice);
+        if (scrollToPlan) {
+          setTimeout(() => scrollToElement("air-plan-section"), 80);
+        }
       }
     } catch {
       setPlanNotice("Network error while generating plan.");
@@ -229,18 +280,18 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Top Navbar */}
-      <header className="no-print sticky top-0 z-20 border-b-2 border-zinc-950 dark:border-[#39ff14] bg-white dark:bg-[#0e091b]">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      {/* Header */}
+      <header className="no-print border-b border-[var(--line)] bg-[var(--surface)]">
+        <div className="max-w-[1120px] mx-auto px-5 py-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 border-2 border-zinc-950 dark:border-[#39ff14] bg-purple-700 text-[#39ff14] flex items-center justify-center shadow-[3px_3px_0px_#09090b] dark:shadow-[3px_3px_0px_#39ff14]">
-              <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+            <div className="h-[38px] w-[38px] rounded-[12px] bg-[var(--ink)] text-white flex items-center justify-center shrink-0">
+              <Wind className="w-5 h-5 text-[var(--surface)]" aria-hidden="true" />
             </div>
             <div>
-              <span className="font-black text-lg tracking-wider uppercase font-mono text-zinc-950 dark:text-[#39ff14]">
-                SMOGSHIELD
+              <span className="font-heading font-bold text-lg text-[var(--ink)] block leading-tight">
+                SmogShield
               </span>
-              <p className="text-[11px] font-mono uppercase text-purple-800 dark:text-purple-300 hidden sm:block">
+              <p className="text-xs text-[var(--muted)] hidden sm:block">
                 {t.tagline}
               </p>
             </div>
@@ -250,7 +301,7 @@ export default function HomePage() {
             <div
               role="group"
               aria-label="Language switcher"
-              className="inline-flex border-2 border-zinc-950 dark:border-purple-500 bg-zinc-100 dark:bg-zinc-900 p-0.5 text-xs font-black font-mono"
+              className="inline-flex rounded-full border border-[var(--line)] bg-[var(--bg)] p-1 text-xs font-semibold"
             >
               {(
                 [
@@ -262,11 +313,12 @@ export default function HomePage() {
                 <button
                   key={code}
                   type="button"
+                  aria-pressed={language === code}
                   onClick={() => handleLanguageChange(code)}
-                  className={`px-2.5 py-1 transition-colors cursor-pointer ${
+                  className={`rounded-full px-3 py-1 cursor-pointer ${
                     language === code
-                      ? "bg-[#39ff14] text-zinc-950"
-                      : "text-zinc-700 dark:text-purple-200 hover:text-zinc-950 dark:hover:text-white"
+                      ? "bg-[var(--ink)] text-[var(--surface)]"
+                      : "text-[var(--muted)]"
                   }`}
                 >
                   {label}
@@ -276,11 +328,13 @@ export default function HomePage() {
 
             <button
               type="button"
-              onClick={() => setDark((d) => !d)}
-              aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-              className="brutal-btn bg-purple-700 text-[#39ff14] p-2 cursor-pointer"
+              onClick={() => setTheme(isDark ? "light" : "dark")}
+              aria-label={
+                isDark ? "Switch to light mode" : "Switch to dark mode"
+              }
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] cursor-pointer"
             >
-              {dark ? (
+              {isDark ? (
                 <Sun className="w-4 h-4" aria-hidden="true" />
               ) : (
                 <Moon className="w-4 h-4" aria-hidden="true" />
@@ -290,90 +344,95 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Hero */}
-      <section className="no-print border-b-2 border-zinc-950 dark:border-purple-500 bg-purple-700 dark:bg-[#170c2e] text-white">
-        <div className="max-w-6xl mx-auto px-4 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div className="max-w-2xl">
-            <span className="inline-block bg-[#39ff14] text-zinc-950 border-2 border-zinc-950 px-2.5 py-0.5 text-[11px] font-black uppercase font-mono mb-2 shadow-[2px_2px_0px_#09090b]">
-              CYBER_AIR_DEFENSE // V1
-            </span>
-            <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-tight text-white">
-              {t.heroTitle}
-            </h1>
-            <p className="mt-2 text-sm sm:text-base text-purple-100 dark:text-purple-200">
+      {/* Main Container */}
+      <main className="flex-1 max-w-[1120px] w-full mx-auto px-5 py-8 space-y-8">
+        {/* Hero: 2 columns, stacks under 820px */}
+        <section className="grid grid-cols-1 min-[820px]:grid-cols-12 gap-8 items-center">
+          <div className="no-print min-[820px]:col-span-7 space-y-5">
+            <h1 className="text-[var(--ink)]">{t.heroTitle}</h1>
+            <p className="text-base sm:text-lg text-[var(--muted)] max-w-[46ch]">
               {t.heroSubtitle}
             </p>
+            <div>
+              <button
+                type="button"
+                onClick={() => {
+                  scrollToElement("household-form");
+                  const cityInput = document.getElementById("city-input");
+                  if (cityInput instanceof HTMLInputElement) {
+                    cityInput.focus({ preventScroll: true });
+                  }
+                }}
+                className="rounded-[14px] bg-[var(--ink)] text-[var(--surface)] font-semibold px-6 py-3.5 text-sm cursor-pointer"
+              >
+                {t.ctaButton}
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => generatePlan(language)}
-            disabled={loadingPlan}
-            className="brutal-btn shrink-0 bg-[#39ff14] text-zinc-950 font-black uppercase tracking-wider font-mono px-6 py-3.5 text-sm cursor-pointer disabled:opacity-60"
-          >
-            {loadingPlan ? "GENERATING..." : t.ctaButton}
-          </button>
-        </div>
-      </section>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 space-y-6 no-print">
-          <AqiCard
-            aqiData={aqiData}
-            language={language}
-            loading={loadingAqi}
-            notice={aqiNotice}
-            onRefresh={() => fetchAqi({ city: profile.city })}
-            onManualChange={handleManualAqiChange}
-          />
-          <ProfileForm
-            profile={profile}
-            language={language}
-            locating={locating}
-            locationError={locationError}
-            loadingPlan={loadingPlan}
-            onChange={updateProfile}
-            onUseLocation={handleUseLocation}
-            onSubmit={() => generatePlan(language)}
-          />
-        </div>
+          <div className="min-[820px]:col-span-5">
+            <AqiCard
+              aqiData={aqiData}
+              language={language}
+              loading={loadingAqi}
+              notice={aqiNotice}
+              onRefresh={() => fetchAqi({ city: profile.city })}
+              onManualChange={handleManualAqiChange}
+            />
+          </div>
+        </section>
 
-        <div className="lg:col-span-7 space-y-6">
-          {plan && (
-            <ShareExport
-              plan={plan}
+        {/* Below the Hero: sticky left column + wider main column */}
+        <section className="grid grid-cols-1 min-[820px]:grid-cols-12 gap-6 items-start">
+          <div className="no-print min-[820px]:col-span-5 min-[820px]:sticky min-[820px]:top-5">
+            <ProfileForm
+              profile={profile}
+              language={language}
+              locating={locating}
+              locationError={locationError}
+              loadingPlan={loadingPlan}
+              onChange={updateProfile}
+              onUseLocation={handleUseLocation}
+              onSubmit={() => generatePlan(language, true)}
+            />
+          </div>
+
+          <div className="min-[820px]:col-span-7 space-y-6">
+            <WhatIfSimulator
               profile={profile}
               aqiData={aqiData}
               language={language}
+            >
+              {plan && (
+                <ShareExport
+                  plan={plan}
+                  profile={profile}
+                  aqiData={aqiData}
+                  language={language}
+                />
+              )}
+              <AirPlanView
+                plan={plan}
+                mode={planMode}
+                notice={planNotice}
+                loading={loadingPlan}
+                language={language}
+              />
+            </WhatIfSimulator>
+
+            <FollowUpChat
+              profile={profile}
+              aqiData={aqiData}
+              plan={plan}
+              language={language}
             />
-          )}
-
-          <AirPlanView
-            plan={plan}
-            mode={planMode}
-            notice={planNotice}
-            loading={loadingPlan}
-            language={language}
-          />
-
-          <WhatIfSimulator
-            profile={profile}
-            aqiData={aqiData}
-            language={language}
-          />
-
-          <FollowUpChat
-            profile={profile}
-            aqiData={aqiData}
-            plan={plan}
-            language={language}
-          />
-        </div>
+          </div>
+        </section>
       </main>
 
       {/* Disclaimer Footer */}
-      <footer className="border-t-2 border-zinc-950 dark:border-purple-500 bg-white dark:bg-[#0e091b] py-4 px-4">
-        <p className="max-w-6xl mx-auto text-xs font-mono text-zinc-700 dark:text-purple-300 text-center">
+      <footer className="border-t border-[var(--line)] bg-[var(--surface)] py-5 px-5">
+        <p className="max-w-[1120px] mx-auto text-xs text-[var(--muted)] text-center">
           {t.disclaimer}
         </p>
       </footer>

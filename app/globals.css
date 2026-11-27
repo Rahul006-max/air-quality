@@ -1,84 +1,106 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  --background: #f4f4f0;
-  --foreground: #09090b;
+  --bg: #eef3f3;
+  --surface: #ffffff;
+  --ink: #14323b;
+  --muted: #5b747b;
+  --line: #d5e1e3;
+  --ok: #1f8a5b;
+  --accent: #d23a3a;
+  --accent-soft: #fbd5d5;
+  --warn-bg: #fffbeb;
+  --warn-border: #f59e0b;
+  --warn-ink: #451a03;
+  --warn-icon: #b45309;
 }
 
-.dark {
-  --background: #090612;
-  --foreground: #f4f4f5;
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f2128;
+    --surface: #173038;
+    --ink: #e8f2f3;
+    --muted: #93aeb5;
+    --line: #27444d;
+    --ok: #5fd6a0;
+    --accent-soft: #2b2a14;
+    --warn-bg: #2a2110;
+    --warn-border: #b45309;
+    --warn-ink: #fef3c7;
+    --warn-icon: #fbbf24;
+  }
+}
+
+[data-theme="dark"] {
+  --bg: #0f2128;
+  --surface: #173038;
+  --ink: #e8f2f3;
+  --muted: #93aeb5;
+  --line: #27444d;
+  --ok: #5fd6a0;
+  --accent-soft: #2b2a14;
+  --warn-bg: #2a2110;
+  --warn-border: #b45309;
+  --warn-ink: #fef3c7;
+  --warn-icon: #fbbf24;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-body), var(--font-devanagari), var(--font-kannada), system-ui, sans-serif;
+  --font-display: var(--font-heading), var(--font-devanagari), var(--font-kannada), system-ui, sans-serif;
 }
 
+html,
 body {
-  background-color: var(--background);
-  background-image: radial-gradient(rgba(147, 51, 234, 0.14) 1px, transparent 1px);
-  background-size: 22px 22px;
-  color: var(--foreground);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body), var(--font-devanagari), var(--font-kannada), system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  overflow-x: hidden;
+  transition: background-color 0.4s ease, color 0.4s ease;
 }
 
-.dark body {
-  background-image: radial-gradient(rgba(57, 255, 20, 0.12) 1px, transparent 1px);
+h1,
+h2,
+h3,
+.font-heading {
+  font-family: var(--font-heading), var(--font-devanagari), var(--font-kannada), system-ui, sans-serif;
+  letter-spacing: -0.02em;
 }
 
-.brutal-card {
-  border: 2px solid #09090b;
-  box-shadow: 5px 5px 0px #09090b;
+h1 {
+  font-size: clamp(34px, 5vw, 56px);
+  line-height: 1.08;
+  font-weight: 800;
 }
 
-.dark .brutal-card {
-  border: 2px solid #a855f7;
-  box-shadow: 5px 5px 0px #39ff14;
+.ss-card {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: none;
+  transition: background-color 0.4s ease, border-color 0.4s ease;
 }
 
-.brutal-btn {
-  border: 2px solid #09090b;
-  box-shadow: 3px 3px 0px #09090b;
-  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+.ss-accent-transition {
+  transition: color 0.4s ease, background-color 0.4s ease, border-color 0.4s ease, stroke 0.4s ease, stroke-dashoffset 0.4s ease;
 }
 
-.brutal-btn:hover:not(:disabled) {
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0px #09090b;
+*:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
-.brutal-btn:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: 0px 0px 0px #09090b;
-}
-
-.dark .brutal-btn {
-  border: 2px solid #39ff14;
-  box-shadow: 3px 3px 0px #9333ea;
-}
-
-.dark .brutal-btn:hover:not(:disabled) {
-  box-shadow: 4px 4px 0px #39ff14;
-}
-
-@keyframes fadeSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-fade-in {
-  animation: fadeSlideIn 0.3s ease-out both;
 }
 
 @media print {
@@ -87,12 +109,10 @@ body {
   }
   body {
     background: #ffffff !important;
-    background-image: none !important;
-    color: #09090b !important;
+    color: #14323b !important;
   }
-  .brutal-card {
-    box-shadow: none !important;
-    border: 1.5px solid #09090b !important;
+  .ss-card {
+    border: 1px solid #d5e1e3 !important;
   }
   .print-break-avoid {
     break-inside: avoid;

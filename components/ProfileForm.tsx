@@ -1,6 +1,6 @@
 "use client";
 
-import { LocateFixed, Sparkles } from "lucide-react";
+import { LocateFixed } from "lucide-react";
 import { UI_COPY } from "@/lib/i18n";
 import type {
   BudgetLevel,
@@ -41,25 +41,14 @@ export function ProfileForm({
     });
   };
 
-  const inputClass =
-    "w-full border-2 border-zinc-950 dark:border-purple-500 bg-white dark:bg-zinc-900 px-3 py-2 text-sm font-medium text-zinc-950 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#39ff14]";
+  const fieldClass =
+    "w-full rounded-[12px] border border-[var(--line)] bg-[var(--bg)] px-3 py-2.5 text-sm text-[var(--ink)]";
 
   return (
-    <section
-      aria-labelledby="profile-heading"
-      className="brutal-card bg-white dark:bg-[#140e24] p-5"
-    >
-      <div className="flex items-center justify-between border-b-2 border-zinc-950 dark:border-purple-500 pb-2.5 mb-4">
-        <h2
-          id="profile-heading"
-          className="text-base font-black uppercase tracking-wider text-zinc-950 dark:text-[#39ff14] font-mono"
-        >
-          [02] {t.profileTitle}
-        </h2>
-        <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 bg-purple-700 text-[#39ff14] border border-zinc-950">
-          LOCAL_SAVE
-        </span>
-      </div>
+    <section id="household-form" aria-labelledby="profile-heading" className="ss-card p-6">
+      <h2 id="profile-heading" className="text-xl font-bold text-[var(--ink)] mb-5">
+        {t.profileTitle}
+      </h2>
 
       <form
         onSubmit={(e) => {
@@ -72,7 +61,7 @@ export function ProfileForm({
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <label
               htmlFor="city-input"
-              className="text-xs font-bold uppercase tracking-wide font-mono text-zinc-800 dark:text-purple-200"
+              className="text-sm font-medium text-[var(--ink)]"
             >
               {t.cityLabel}
             </label>
@@ -80,7 +69,7 @@ export function ProfileForm({
               type="button"
               onClick={onUseLocation}
               disabled={locating}
-              className="brutal-btn inline-flex items-center gap-1.5 bg-[#39ff14] text-zinc-950 px-2.5 py-1 text-xs font-black uppercase font-mono disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--bg)] px-3 py-1 text-sm font-medium text-[var(--ink)] disabled:opacity-50 cursor-pointer"
             >
               <LocateFixed className="w-3.5 h-3.5" aria-hidden="true" />
               {locating ? t.locating : t.useLocation}
@@ -93,12 +82,17 @@ export function ProfileForm({
             value={profile.city}
             onChange={(e) => onChange({ ...profile, city: e.target.value })}
             placeholder="Delhi, Bengaluru, Mumbai..."
-            className={inputClass}
+            className={fieldClass}
           />
           {locationError && (
             <p
               role="alert"
-              className="mt-1.5 text-xs font-mono font-bold bg-amber-200 dark:bg-amber-950 text-zinc-950 dark:text-amber-200 border border-zinc-950 px-2 py-1"
+              className="mt-1.5 rounded-[12px] border px-3 py-2 text-sm"
+              style={{
+                backgroundColor: "var(--warn-bg)",
+                borderColor: "var(--warn-border)",
+                color: "var(--warn-ink)",
+              }}
             >
               {locationError}
             </p>
@@ -108,7 +102,7 @@ export function ProfileForm({
         <div>
           <label
             htmlFor="locality-input"
-            className="block text-xs font-bold uppercase tracking-wide font-mono text-zinc-800 dark:text-purple-200 mb-1"
+            className="block text-sm font-medium text-[var(--ink)] mb-1.5"
           >
             {t.localityLabel}
           </label>
@@ -118,15 +112,15 @@ export function ProfileForm({
             value={profile.locality ?? ""}
             onChange={(e) => onChange({ ...profile, locality: e.target.value })}
             placeholder="e.g., Rohini, Indiranagar"
-            className={inputClass}
+            className={fieldClass}
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label
               htmlFor="home-type"
-              className="block text-xs font-bold uppercase tracking-wide font-mono text-zinc-800 dark:text-purple-200 mb-1"
+              className="block text-sm font-medium text-[var(--ink)] mb-1.5"
             >
               {t.homeTypeLabel}
             </label>
@@ -136,18 +130,18 @@ export function ProfileForm({
               onChange={(e) =>
                 onChange({ ...profile, homeType: e.target.value as HomeType })
               }
-              className={inputClass}
+              className={fieldClass}
             >
-              <option value="apartment">Apartment / Flat</option>
-              <option value="house">Independent House</option>
-              <option value="pg">PG / Shared Room</option>
+              <option value="apartment">Apartment</option>
+              <option value="house">House</option>
+              <option value="pg">PG / Shared</option>
             </select>
           </div>
 
           <div>
             <label
               htmlFor="commute-type"
-              className="block text-xs font-bold uppercase tracking-wide font-mono text-zinc-800 dark:text-purple-200 mb-1"
+              className="block text-sm font-medium text-[var(--ink)] mb-1.5"
             >
               {t.commuteLabel}
             </label>
@@ -157,20 +151,20 @@ export function ProfileForm({
               onChange={(e) =>
                 onChange({ ...profile, commute: e.target.value as CommuteType })
               }
-              className={inputClass}
+              className={fieldClass}
             >
               <option value="bus-metro">Bus / Metro</option>
               <option value="car">Car</option>
               <option value="two-wheeler">Two-wheeler</option>
               <option value="walk-cycle">Walk / Cycle</option>
-              <option value="wfh">Work from Home</option>
+              <option value="wfh">Work from home</option>
             </select>
           </div>
 
           <div>
             <label
               htmlFor="fuel-type"
-              className="block text-xs font-bold uppercase tracking-wide font-mono text-zinc-800 dark:text-purple-200 mb-1"
+              className="block text-sm font-medium text-[var(--ink)] mb-1.5"
             >
               {t.fuelLabel}
             </label>
@@ -180,18 +174,18 @@ export function ProfileForm({
               onChange={(e) =>
                 onChange({ ...profile, fuel: e.target.value as FuelType })
               }
-              className={inputClass}
+              className={fieldClass}
             >
-              <option value="lpg">LPG Cylinder / Piped Gas</option>
-              <option value="induction">Electric / Induction</option>
-              <option value="wood-biomass">Wood / Biomass / Coal</option>
+              <option value="lpg">LPG / Piped gas</option>
+              <option value="induction">Induction</option>
+              <option value="wood-biomass">Wood / Biomass</option>
             </select>
           </div>
 
           <div>
             <label
               htmlFor="budget-level"
-              className="block text-xs font-bold uppercase tracking-wide font-mono text-zinc-800 dark:text-purple-200 mb-1"
+              className="block text-sm font-medium text-[var(--ink)] mb-1.5"
             >
               {t.budgetLabel}
             </label>
@@ -201,25 +195,25 @@ export function ProfileForm({
               onChange={(e) =>
                 onChange({ ...profile, budget: e.target.value as BudgetLevel })
               }
-              className={inputClass}
+              className={fieldClass}
             >
-              <option value="low">Low (DIY & zero-cost first)</option>
-              <option value="medium">Medium (Moderate upgrades)</option>
+              <option value="low">Low (DIY first)</option>
+              <option value="medium">Medium</option>
               <option value="flexible">Flexible</option>
             </select>
           </div>
         </div>
 
         <fieldset>
-          <legend className="text-xs font-bold uppercase tracking-wide font-mono text-zinc-800 dark:text-purple-200 mb-2">
+          <legend className="text-sm font-medium text-[var(--ink)] mb-2">
             {t.membersLabel}
           </legend>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {(
               [
                 ["children", "Children"],
-                ["elderly", "Elderly (60+)"],
-                ["asthma", "Asthma / Breathing"],
+                ["elderly", "Adults 60+"],
+                ["asthma", "Asthma"],
                 ["pets", "Pets"],
               ] as const
             ).map(([key, label]) => {
@@ -227,19 +221,22 @@ export function ProfileForm({
               return (
                 <label
                   key={key}
-                  className={`flex items-center gap-2 border-2 px-3 py-2 text-xs font-bold uppercase font-mono cursor-pointer transition-colors ${
-                    checked
-                      ? "border-zinc-950 dark:border-[#39ff14] bg-purple-700 text-[#39ff14]"
-                      : "border-zinc-950 dark:border-purple-600 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-200 hover:bg-purple-100 dark:hover:bg-purple-950"
-                  }`}
+                  className="flex items-center gap-2.5 rounded-[12px] border px-3 py-2.5 text-sm cursor-pointer"
+                  style={{
+                    borderColor: checked ? "var(--ok)" : "var(--line)",
+                    backgroundColor: checked
+                      ? "color-mix(in srgb, var(--ok) 12%, transparent)"
+                      : "var(--bg)",
+                  }}
                 >
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={() => updateMember(key)}
-                    className="h-4 w-4 accent-[#39ff14]"
+                    style={{ accentColor: "var(--ok)" }}
+                    className="h-4 w-4 rounded"
                   />
-                  <span>{label}</span>
+                  <span className="font-medium text-[var(--ink)]">{label}</span>
                 </label>
               );
             })}
@@ -249,7 +246,7 @@ export function ProfileForm({
         <div>
           <label
             htmlFor="household-note"
-            className="block text-xs font-bold uppercase tracking-wide font-mono text-zinc-800 dark:text-purple-200 mb-1"
+            className="block text-sm font-medium text-[var(--ink)] mb-1.5"
           >
             {t.noteLabel}
           </label>
@@ -259,17 +256,16 @@ export function ProfileForm({
             value={profile.note}
             onChange={(e) => onChange({ ...profile, note: e.target.value })}
             placeholder={t.notePlaceholder}
-            className={inputClass}
+            className={fieldClass}
           />
         </div>
 
         <button
           type="submit"
           disabled={loadingPlan}
-          className="brutal-btn w-full inline-flex items-center justify-center gap-2 bg-purple-700 hover:bg-purple-600 text-[#39ff14] font-black uppercase tracking-wider font-mono py-3 px-4 text-sm disabled:opacity-60 cursor-pointer"
+          className="w-full rounded-[14px] bg-[var(--ink)] text-[var(--surface)] font-semibold py-3 px-5 text-base disabled:opacity-60 cursor-pointer"
         >
-          <Sparkles className="w-4 h-4" aria-hidden="true" />
-          {loadingPlan ? "GENERATING..." : t.ctaButton}
+          {loadingPlan ? "Generating plan..." : t.ctaButton}
         </button>
       </form>
     </section>

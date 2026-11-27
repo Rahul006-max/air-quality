@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquare, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import { useRef, useState } from "react";
 import { UI_COPY } from "@/lib/i18n";
 import type {
@@ -44,6 +44,8 @@ export function FollowUpChat({
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const nextIdRef = useRef(0);
+
+  const canSend = !streaming && input.trim().length > 0;
 
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
@@ -113,20 +115,11 @@ export function FollowUpChat({
   return (
     <section
       aria-labelledby="chat-heading"
-      className="no-print brutal-card bg-white dark:bg-[#140e24] p-5 space-y-3"
+      className="no-print ss-card p-6 space-y-4"
     >
-      <div className="flex items-center justify-between border-b-2 border-zinc-950 dark:border-purple-500 pb-2">
-        <h3
-          id="chat-heading"
-          className="text-sm font-black uppercase tracking-wider font-mono text-zinc-950 dark:text-[#39ff14] flex items-center gap-2"
-        >
-          <MessageSquare className="w-4 h-4 text-purple-700 dark:text-[#39ff14]" aria-hidden="true" />
-          [CHAT] {t.chatTitle}
-        </h3>
-        <span className="text-[10px] font-mono font-black bg-purple-700 text-[#39ff14] px-1.5 py-0.5 border border-zinc-950">
-          AIR_ONLY
-        </span>
-      </div>
+      <h2 id="chat-heading" className="text-xl font-bold text-[var(--ink)]">
+        {t.chatTitle}
+      </h2>
 
       <div className="flex flex-wrap gap-2">
         {SUGGESTIONS[language].map((q) => (
@@ -135,31 +128,37 @@ export function FollowUpChat({
             type="button"
             onClick={() => sendMessage(q)}
             disabled={streaming}
-            className="border-2 border-zinc-950 dark:border-purple-500 bg-[#39ff14]/25 dark:bg-zinc-900 px-3 py-1 text-xs font-bold font-mono text-zinc-950 dark:text-[#39ff14] hover:bg-[#39ff14] hover:text-zinc-950 cursor-pointer text-left transition-colors"
+            className="rounded-full border border-[var(--line)] bg-[var(--bg)] px-3.5 py-1.5 text-sm font-medium text-[var(--ink)] cursor-pointer text-left"
           >
-            &gt; {q}
+            {q}
           </button>
         ))}
       </div>
 
       {messages.length > 0 && (
         <div
-          className="max-h-72 overflow-y-auto space-y-2.5 border-2 border-zinc-950 dark:border-purple-500 bg-zinc-100 dark:bg-zinc-950 p-3"
+          className="max-h-72 overflow-y-auto space-y-2.5 rounded-[14px] border border-[var(--line)] bg-[var(--bg)] p-3.5"
           aria-live="polite"
         >
           {messages.map((m) => (
             <div
               key={m.id}
-              className={`border-2 border-zinc-950 px-3 py-2 text-xs leading-relaxed ${
+              className={`rounded-[12px] px-3.5 py-2.5 text-sm leading-relaxed ${
                 m.role === "user"
-                  ? "ml-8 bg-purple-700 text-[#39ff14] font-bold shadow-[2px_2px_0px_#09090b]"
-                  : "mr-4 bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-100 dark:border-[#39ff14] shadow-[2px_2px_0px_#9333ea]"
+                  ? "ml-8 bg-[var(--ink)] text-[var(--surface)]"
+                  : "mr-4 bg-[var(--surface)] text-[var(--ink)] border border-[var(--line)]"
               }`}
             >
-              {m.content || "..."}
+              {m.content || (streaming ? t.chatTyping : "…")}
             </div>
           ))}
         </div>
+      )}
+
+      {streaming && (
+        <p className="text-sm text-[var(--muted)]" aria-live="polite">
+          {t.chatTyping}
+        </p>
       )}
 
       <form
@@ -167,7 +166,7 @@ export function FollowUpChat({
           e.preventDefault();
           sendMessage(input);
         }}
-        className="flex gap-2"
+        className="flex gap-2.5"
       >
         <input
           type="text"
@@ -175,13 +174,17 @@ export function FollowUpChat({
           onChange={(e) => setInput(e.target.value)}
           placeholder={t.chatPlaceholder}
           aria-label={t.chatPlaceholder}
-          className="flex-1 border-2 border-zinc-950 dark:border-purple-500 bg-white dark:bg-zinc-900 px-3 py-2 text-sm font-medium text-zinc-950 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#39ff14]"
+          className="flex-1 rounded-[12px] border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 text-sm text-[var(--ink)]"
         />
         <button
           type="submit"
-          disabled={streaming || !input.trim()}
+          disabled={!canSend}
           aria-label={t.send}
-          className="brutal-btn inline-flex items-center gap-1.5 bg-[#39ff14] text-zinc-950 px-4 py-2 text-sm font-black uppercase font-mono disabled:opacity-50 cursor-pointer"
+          className={`inline-flex items-center gap-1.5 rounded-[12px] px-4 py-2.5 text-sm font-semibold ${
+            canSend
+              ? "bg-[var(--ink)] text-[var(--surface)] cursor-pointer"
+              : "bg-[var(--line)] text-[var(--muted)] opacity-60 cursor-not-allowed"
+          }`}
         >
           <Send className="w-4 h-4" aria-hidden="true" />
           <span className="hidden sm:inline">{t.send}</span>

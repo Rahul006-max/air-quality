@@ -1,16 +1,9 @@
 "use client";
 
-import {
-  AlertTriangle,
-  Clock,
-  Home,
-  Leaf,
-  ShieldAlert,
-  Users,
-  WifiOff,
-} from "lucide-react";
+import { Stethoscope } from "lucide-react";
+import { useState } from "react";
 import { UI_COPY } from "@/lib/i18n";
-import type { AirPlan, Language } from "@/lib/types";
+import type { AirPlan, Language, PlanItem } from "@/lib/types";
 import { ImpactExplainer } from "./ImpactExplainer";
 
 interface AirPlanViewProps {
@@ -21,15 +14,19 @@ interface AirPlanViewProps {
   language: Language;
 }
 
+type PlanTabId = "morning" | "daytime" | "evening" | "home" | "community";
+
 function PlanSkeleton() {
   return (
-    <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading air plan">
-      <div className="h-24 border-2 border-zinc-950 dark:border-purple-500 bg-purple-200/50 dark:bg-purple-950/50" />
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="h-44 border-2 border-zinc-950 dark:border-purple-500 bg-zinc-200 dark:bg-zinc-900" />
-        <div className="h-44 border-2 border-zinc-950 dark:border-purple-500 bg-zinc-200 dark:bg-zinc-900" />
-      </div>
-      <div className="h-40 border-2 border-zinc-950 dark:border-purple-500 bg-zinc-200 dark:bg-zinc-900" />
+    <div
+      id="air-plan-section"
+      className="pt-6 mt-6 border-t border-[var(--line)] space-y-4 animate-pulse"
+      aria-busy="true"
+      aria-label="Loading air plan"
+    >
+      <div className="h-20 rounded-[14px] bg-[var(--line)]" />
+      <div className="h-32 rounded-[14px] bg-[var(--line)]" />
+      <div className="h-32 rounded-[14px] bg-[var(--line)]" />
     </div>
   );
 }
@@ -42,114 +39,171 @@ export function AirPlanView({
   language,
 }: AirPlanViewProps) {
   const t = UI_COPY[language];
+  const [activeTab, setActiveTab] = useState<PlanTabId>("morning");
 
   if (loading) {
     return <PlanSkeleton />;
   }
 
   if (!plan) {
-    return (
-      <div className="brutal-card bg-white dark:bg-[#140e24] p-8 text-center">
-        <h3 className="text-base font-black uppercase tracking-wider font-mono text-purple-800 dark:text-[#39ff14]">
-          [ STANDBY // {t.emptyStateTitle} ]
-        </h3>
-        <p className="mt-2 text-sm text-zinc-700 dark:text-zinc-300 max-w-md mx-auto">
-          {t.emptyStateBody}
-        </p>
-      </div>
-    );
+    return null;
   }
 
-  const sections = [
+  // Cap total actions at 10 across sections
+  const allItems: PlanItem[] = [
+    ...plan.dailyRoutine,
+    ...plan.indoorHacks,
+    ...plan.sustainableAlternatives,
+    ...plan.communityActions,
+  ].slice(0, 10);
+
+  const topThree = allItems.slice(0, 3);
+
+  const tabs: Array<{ id: PlanTabId; label: string; items: PlanItem[] }> = [
     {
-      title: t.dailyRoutineTitle,
-      icon: Clock,
-      items: plan.dailyRoutine,
-      tag: "ROUTINE",
+      id: "morning",
+      label: t.tabMorning,
+      items: plan.dailyRoutine.slice(0, 2),
     },
     {
-      title: t.indoorHacksTitle,
-      icon: Home,
-      items: plan.indoorHacks,
-      tag: "INDOOR",
+      id: "daytime",
+      label: t.tabDaytime,
+      items: [
+        ...plan.dailyRoutine.slice(2),
+        ...plan.sustainableAlternatives.slice(0, 2),
+      ].slice(0, 4),
     },
     {
-      title: t.sustainableTitle,
-      icon: Leaf,
-      items: plan.sustainableAlternatives,
-      tag: "ALT",
+      id: "evening",
+      label: t.tabEvening,
+      items: [
+        ...plan.dailyRoutine.slice(0, 1),
+        ...plan.indoorHacks.slice(0, 2),
+      ].slice(0, 3),
     },
     {
-      title: t.communityTitle,
-      icon: Users,
-      items: plan.communityActions,
-      tag: "COMMUNITY",
+      id: "home",
+      label: t.tabHome,
+      items: plan.indoorHacks.slice(0, 4),
+    },
+    {
+      id: "community",
+      label: t.tabCommunity,
+      items: plan.communityActions.slice(0, 3),
     },
   ];
 
+  const currentTabItems =
+    tabs.find((tab) => tab.id === activeTab)?.items ?? topThree;
+
   return (
-    <div className="space-y-5 animate-fade-in">
+    <div id="air-plan-section" className="pt-6 mt-6 border-t border-[var(--line)] space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-black uppercase tracking-wider font-mono text-zinc-950 dark:text-[#39ff14]">
-          {"// "}{t.planTitle}
-        </h2>
+        <h3 className="text-xl font-bold text-[var(--ink)]">{t.planTitle}</h3>
         {mode === "offline" && (
           <span
             title={notice}
-            className="inline-flex items-center gap-1.5 border-2 border-zinc-950 bg-amber-300 text-zinc-950 px-3 py-1 text-xs font-black uppercase font-mono shadow-[2px_2px_0px_#09090b]"
+            className="rounded-full border border-[var(--line)] bg-[var(--bg)] px-3 py-1 text-sm font-medium text-[var(--muted)]"
           >
-            <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
             {t.offlineBadge}
           </span>
         )}
       </div>
 
       {/* Risk Summary */}
-      <section className="brutal-card bg-purple-700 text-white p-5">
-        <h3 className="text-xs font-black uppercase tracking-wider font-mono text-[#39ff14] flex items-center gap-2">
-          <ShieldAlert className="w-4 h-4" aria-hidden="true" />
+      <div className="rounded-[14px] border border-[var(--line)] bg-[var(--bg)] p-4">
+        <h4 className="text-base font-bold text-[var(--ink)]">
           {t.riskSummaryTitle}
-        </h3>
-        <p className="mt-2 text-sm font-medium text-white leading-relaxed">
+        </h4>
+        <p className="mt-1.5 text-base text-[var(--ink)] leading-relaxed max-w-[68ch]">
           {plan.riskSummary}
         </p>
-      </section>
+      </div>
 
-      {/* Action Sections */}
-      {sections.map(({ title, icon: Icon, items, tag }) => (
-        <section
-          key={title}
-          className="brutal-card bg-white dark:bg-[#140e24] p-5 space-y-3"
+      {/* Do these 3 first */}
+      <div className="space-y-3">
+        <h4 className="text-base font-bold text-[var(--ink)]">
+          {t.doFirstTitle}
+        </h4>
+        <ol className="space-y-2.5 list-none p-0 m-0">
+          {topThree.map((item, idx) => (
+            <li
+              key={idx}
+              className="rounded-[14px] border border-[var(--ok)] px-4 py-3 text-base font-medium text-[var(--ink)]"
+              style={{
+                backgroundColor: "color-mix(in srgb, var(--ok) 10%, transparent)",
+              }}
+            >
+              {item.action}
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      {/* Category Tabs */}
+      <div className="space-y-4">
+        <div
+          role="tablist"
+          aria-label="Plan sections"
+          className="no-print flex flex-wrap gap-2"
         >
-          <div className="flex items-center justify-between border-b-2 border-zinc-950 dark:border-purple-500 pb-2">
-            <h3 className="text-sm font-black uppercase tracking-wider font-mono text-zinc-950 dark:text-[#39ff14] flex items-center gap-2">
-              <Icon className="w-4 h-4 text-purple-700 dark:text-[#39ff14]" aria-hidden="true" />
-              {title}
-            </h3>
-            <span className="text-[10px] font-mono font-black bg-[#39ff14] text-zinc-950 px-1.5 py-0.5 border border-zinc-950">
-              {tag}
-            </span>
-          </div>
-          <div className="grid grid-cols-1 gap-3.5">
-            {items.map((item, idx) => (
-              <ImpactExplainer key={idx} item={item} language={language} />
-            ))}
-          </div>
-        </section>
-      ))}
+          {tabs.map((tab) => {
+            const selected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setActiveTab(tab.id)}
+                className={`rounded-full border px-4 py-1.5 text-sm font-semibold cursor-pointer ${
+                  selected
+                    ? "bg-[var(--ink)] text-[var(--surface)] border-[var(--ink)]"
+                    : "bg-[var(--bg)] text-[var(--ink)] border-[var(--line)]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
 
-      {/* Warning Signs */}
-      <section className="print-break-avoid brutal-card bg-red-100 dark:bg-red-950/60 p-5">
-        <h3 className="text-sm font-black uppercase tracking-wider font-mono text-red-950 dark:text-red-200 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+        <ul className="space-y-3 list-none p-0 m-0">
+          {currentTabItems.map((item, idx) => (
+            <ImpactExplainer key={idx} item={item} language={language} />
+          ))}
+        </ul>
+      </div>
+
+      {/* When to see a doctor (high-contrast calm amber style) */}
+      <div
+        className="print-break-avoid rounded-[14px] border p-4"
+        style={{
+          backgroundColor: "var(--warn-bg)",
+          borderColor: "var(--warn-border)",
+          color: "var(--warn-ink)",
+        }}
+      >
+        <h4
+          className="text-base font-bold flex items-center gap-2"
+          style={{ color: "var(--warn-ink)" }}
+        >
+          <Stethoscope
+            className="w-5 h-5 shrink-0"
+            style={{ color: "var(--warn-icon)" }}
+            aria-hidden="true"
+          />
           {t.warningSignsTitle}
-        </h3>
-        <ul className="mt-2.5 list-disc pl-5 space-y-1.5 text-sm font-medium text-red-950 dark:text-red-100">
+        </h4>
+        <ul
+          className="mt-2.5 list-disc pl-5 space-y-1.5 text-sm"
+          style={{ color: "var(--warn-ink)" }}
+        >
           {plan.warningSigns.map((sign, i) => (
             <li key={i}>{sign}</li>
           ))}
         </ul>
-      </section>
+      </div>
     </div>
   );
 }
