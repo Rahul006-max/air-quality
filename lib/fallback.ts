@@ -1,3 +1,4 @@
+import { getImpactFromRule } from "./impact";
 import type {
   AirPlan,
   AqiData,
@@ -12,75 +13,133 @@ export function generateFallbackPlan(
   lang: Language
 ): AirPlan {
   const city = profile.city || "your city";
-  const isSevere = aqiData.aqi > 300;
-  const isModeratePlus = aqiData.aqi > 100;
+  const aqi = aqiData.aqi;
+  const isGoodOrSatisfactory = aqi <= 100;
+  const isModerate = aqi > 100 && aqi <= 200;
   const hasVulnerable =
     profile.members.children || profile.members.elderly || profile.members.asthma;
 
+  const rVent = getImpactFromRule("ventilation_good", aqi);
+  const rPrev = getImpactFromRule("prevention_general", aqi);
+  const rPeak = getImpactFromRule("avoid_peak", aqi);
+  const rMask = getImpactFromRule("mask_n95", aqi);
+  const rPuri = getImpactFromRule("purifier_hepa", aqi);
+  const rMop = getImpactFromRule("wet_mop", aqi);
+  const rSeal = getImpactFromRule("seal_gaps", aqi);
+  const rCook = getImpactFromRule("clean_cooking", aqi);
+  const rComm = getImpactFromRule("commute_shift", aqi);
+
   if (lang === "hi") {
+    if (isGoodOrSatisfactory) {
+      return {
+        riskSummary: `${city} में आज AQI ${aqi} (${aqiData.category}) है—हवा साफ और बाहर जाने के लिए अनुकूल है। ताज़ी हवा के लिए खिड़कियां खोलें और कम-उत्सर्जन आदतों से हवा को साफ बनाए रखें।`,
+        dailyRoutine: [
+          {
+            action: "सुबह या शाम की ताज़ी हवा में बाहर टहलें और बच्चों को खेलने दें",
+            why: "साफ AQI में बाहरी गतिविधि सेहत के लिए सुरक्षित और फायदेमंद है।",
+            impact: "नियमित बाहरी गतिविधि के लिए सुरक्षित वायु गुणवत्ता।",
+            ...rVent,
+          },
+          {
+            action: "दिन में दो बार क्रॉस-वेंटिलेशन के लिए खिड़कियां खोलें",
+            why: "ताज़ी बाहरी हवा घर के अंदर की CO2 और रसोई की भाप को बाहर निकालती है।",
+            impact: "प्राकृतिक वेंटिलेशन से घर के अंदर की हवा ताज़ी रहती है।",
+            ...rVent,
+          },
+        ],
+        indoorHacks: [
+          {
+            action: "खाना बनाते समय एग्जॉस्ट या चिमनी चलाएं",
+            why: "साफ दिनों में भी रसोई का धुआं घर के अंदर कणों को बढ़ा सकता है।",
+            impact: "रसोई के धुएं को कमरे में फैलने से रोकता है।",
+            ...rCook,
+          },
+          {
+            action: "नियमित गीले कपड़े से पोंछा लगाएं",
+            why: "धूल को हवा में उड़ने से रोकने का सबसे आसान तरीका है।",
+            impact: "फर्श की धूल को नियंत्रित रखता है।",
+            ...rMop,
+          },
+        ],
+        sustainableAlternatives: [
+          {
+            action: "छोटी दूरी के लिए पैदल, साइकिल या मेट्रो का उपयोग करें",
+            why: "कम वाहन उत्सर्जन स्थानीय हवा को साफ रखने में मदद करता है।",
+            impact: "दैनिक यात्रा से होने वाला स्थानीय उत्सर्जन कम होता है।",
+            ...rComm,
+          },
+          {
+            action: "सूखे पत्तों या कचरे को जलाने के बजाय खाद बनाएं",
+            why: "खुले में कचरा जलाना आस-पास के AQI को अचानक खराब कर सकता है।",
+            impact: "मोहल्ले में धुएं के स्रोत को रोकता है।",
+            ...rPrev,
+          },
+        ],
+        communityActions: [
+          {
+            action: "RWA ग्रुप में कचरा न जलाने की आदत को बढ़ावा दें",
+            why: "साफ दिनों में भी रोकथाम से हवा अच्छी बनी रहती है।",
+            impact: "स्थानीय स्तर पर स्वच्छ हवा बनाए रखने में मदद मिलती है।",
+            ...rPrev,
+          },
+          {
+            action: "निर्माण सामग्री को ढककर रखने के लिए पड़ोसियों को जागरूक करें",
+            why: "खुली धूल सड़क किनारे PM10 को बढ़ाती है।",
+            impact: "स्थानीय धूल में कमी आती है।",
+            ...rPrev,
+          },
+        ],
+        warningSigns: [
+          "बिना कारण लगातार खांसी या सांस लेने में तकलीफ",
+          "अस्थमा के लक्षण बढ़ना या सीने में जकड़न",
+          "यदि लक्षण बने रहें तो डॉक्टर से सलाह लें",
+        ],
+      };
+    }
+
     return {
-      riskSummary: `${city} में आज AQI ${aqiData.aqi} (${aqiData.category}) है, जो ${hasVulnerable ? "बच्चों, बुजुर्गों और अस्थमा वाले सदस्यों के लिए विशेष रूप से जोखिम भरा है" : "बाहरी गतिविधियों के लिए सावधानी की मांग करता है"}। सर्दियों के तापमान व्युत्क्रमण (inversion) के कारण सुबह और शाम प्रदूषण ज़मीन के पास जमा रहता है।`,
+      riskSummary: `${city} में आज AQI ${aqi} (${aqiData.category}) है, जो ${hasVulnerable ? "बच्चों, बुजुर्गों और अस्थमा वाले सदस्यों के लिए जोखिम भरा है" : "बाहरी गतिविधियों में सावधानी की मांग करता है"}। सुबह और शाम के समय प्रदूषण से बचाव के उपाय अपनाएं।`,
       dailyRoutine: [
         {
-          action: "सुबह 6–9 बजे और शाम 6–9 बजे बाहर व्यायाम या टहलना टालें",
-          why: "तापमान व्युत्क्रमण के कारण सुबह और देर शाम PM2.5 का स्तर सबसे अधिक होता है।",
-          impact: "लगभग ~40–55% कम प्रदूषित हवा सांस में जाने का अनुमान (अनुमानित)।",
-          withoutExposure: isSevere ? 90 : 65,
-          withExposure: isSevere ? 45 : 30,
+          action: "सुबह 6–9 बजे और शाम 6–9 बजे भारी बाहरी व्यायाम टालें",
+          why: "तापमान व्युत्क्रमण के कारण सुबह और शाम PM2.5 ज़मीन के पास जमा रहता है।",
+          impact: "प्रदूषण के चरम घंटों में बाहरी संपर्क से बचाव होता है।",
+          ...rPeak,
         },
         {
-          action: `${profile.commute === "wfh" ? "घर से काम करते समय खिड़कियां बंद रखें" : "यात्रा के दौरान अच्छी फिटिंग वाला N95/KN95 मास्क पहनें"}`,
-          why: "सड़क पर वाहन का धुआं और धूल सूक्ष्म कणों के संपर्क को तेज़ी से बढ़ाते हैं।",
-          impact: "लगभग ~85–90% तक सूक्ष्म PM2.5 कणों से बचाव (अनुमानित)।",
-          withoutExposure: 85,
-          withExposure: 20,
+          action: "बाहर जाते समय अच्छी फिटिंग वाला N95 या FFP2 मास्क पहनें",
+          why: "कपड़े या सर्जिकल मास्क PM2.5 से बचाव नहीं करते; केवल N95/FFP2 सूक्ष्म कणों को रोकते हैं।",
+          impact: "यात्रा के दौरान सूक्ष्म कणों के सांस में जाने को रोकता है।",
+          ...rMask,
         },
         {
-          action: "दोपहर 1–3 बजे के बीच केवल 15–20 मिनट के लिए क्रॉस-वेंटिलेशन करें",
-          why: "दोपहर में धूप से हवा ऊपर उठती है और बाहर की हवा तुलनात्मक रूप से कम प्रदूषित होती है।",
-          impact: "लगभग ~25–35% तक घर के अंदर की बासी हवा और CO2 कम होता है (अनुमानित)।",
-          withoutExposure: 60,
-          withExposure: 38,
-        },
-        {
-          action: "गर्म पानी पिएं और बाहर से आने पर चेहरा व नाक धोएं",
-          why: "श्वसन मार्ग को नम रखने से धूल और धुएं की जलन कम होती है।",
-          impact: "लगभग ~15–25% तक गले और नाक की जलन में राहत (अनुमानित)।",
-          withoutExposure: 55,
-          withExposure: 40,
+          action: "दोपहर 1–3 बजे के बीच केवल 15–20 मिनट खिड़कियां खोलें",
+          why: "दोपहर में हवा का फैलाव बेहतर होने से बाहरी हवा तुलनात्मक रूप से कम प्रदूषित होती है।",
+          impact: "अनावश्यक धुआं लाए बिना घर की हवा बदलता है।",
+          ...rVent,
         },
       ],
       indoorHacks: [
         {
           action:
             profile.budget === "low"
-              ? "टेबल फैन + MERV-13/HEPA फ़िल्टर से DIY Corsi-Rosenthal बॉक्स बनाएं"
-              : "मुख्य बेडरूम में HEPA एयर प्यूरीफायर चलाएं या DIY बॉक्स का उपयोग करें",
-          why: "बंद कमरे में हवा को लगातार फ़िल्टर करने से PM2.5 तेज़ी से घटता है।",
-          impact: "लगभग ~50–70% तक कमरे के PM2.5 में कमी (अनुमानित)।",
-          withoutExposure: 80,
-          withExposure: 28,
+              ? "टेबल फैन + MERV-13 फ़िल्टर से DIY Corsi-Rosenthal बॉक्स बनाएं"
+              : "मुख्य बेडरूम में HEPA एयर प्यूरीफायर चलाएं",
+          why: "बंद कमरे में लगातार फ़िल्ट्रेशन से PM2.5 स्तर घटता है।",
+          impact: "सोने के कमरे की हवा को साफ रखने में मदद करता है।",
+          ...rPuri,
         },
         {
           action: "झाड़ू की जगह रोज़ गीले कपड़े से पोंछा लगाएं",
-          why: "सूखा झाड़ू जमीन पर जमी धूल को दोबारा हवा में उड़ा देता है।",
-          impact: "लगभग ~30–40% तक घर के अंदर उड़ने वाली धूल में कमी (अनुमानित)।",
-          withoutExposure: 65,
-          withExposure: 40,
+          why: "सूखा झाड़ू जमीन पर जमी धूल को दोबारा हवा में उड़ाता है।",
+          impact: "घर के अंदर धूल उड़ने से रोकता है।",
+          ...rMop,
         },
         {
-          action: "दरवाज़ों और खिड़कियों की दरारों पर गीला तौलिया या वेदर-स्ट्रिप लगाएं",
+          action: "दरवाज़ों और खिड़कियों की दरारों को गीले तौलिए या स्ट्रिप से बंद करें",
           why: "बाहरी धुआं दरारों से कमरे में प्रवेश करता है।",
-          impact: "लगभग ~20–35% तक बाहरी धुएं का रिसाव कम होता है (अनुमानित)।",
-          withoutExposure: 70,
-          withExposure: 48,
-        },
-        {
-          action: "अगरबत्ती, धूप या मच्छर कॉइल घर के अंदर न जलाएं",
-          why: "बंद घर में धुआं PM2.5 को बहुत ऊंचे स्तर तक बढ़ा सकता है।",
-          impact: "लगभग ~30–50% तक अतिरिक्त इनडोर धुएं से बचाव (अनुमानित)।",
-          withoutExposure: 75,
-          withExposure: 35,
+          impact: "बाहरी धुएं के रिसाव को धीमा करता है।",
+          ...rSeal,
         },
       ],
       sustainableAlternatives: [
@@ -89,89 +148,127 @@ export function generateFallbackPlan(
             profile.fuel === "wood-biomass"
               ? "लकड़ी/उपले की जगह LPG या इंडक्शन का उपयोग करें"
               : "खाना बनाते समय चिमनी/एग्जॉस्ट चलाएं और ढक्कन ढककर पकाएं",
-          why: "बायोमास धुआं और तेल का धुआं घर की हवा को सबसे अधिक प्रदूषित करते हैं।",
-          impact: "लगभग ~70–80% तक रसोई के धुएं में कमी (अनुमानित)।",
-          withoutExposure: 85,
-          withExposure: 22,
+          why: "रसोई का धुआं घर के अंदर प्रदूषण बढ़ाता है।",
+          impact: "घर के अंदर खाना पकाने का धुआं कम होता है।",
+          ...rCook,
         },
         {
-          action: "कम दूरी के लिए कार/बाइक की जगह मेट्रो, बस या कारपूल अपनाएं",
-          why: "निजी वाहनों से स्थानीय स्तर पर PM2.5 और NO2 उत्सर्जन बढ़ता है।",
-          impact: "लगभग ~30–45% तक प्रति व्यक्ति यात्रा उत्सर्जन में कमी (अनुमानित)।",
-          withoutExposure: 70,
-          withExposure: 40,
-        },
-        {
-          action: "सर्दियों में सूखे पत्ते या कचरा जलाने के बजाय खाद बनाएं",
-          why: "खुले में कचरा जलाने से जहरीला धुआं और डाइऑक्सिन निकलता है।",
-          impact: "लगभग ~50–65% तक स्थानीय धुएं के झोंकों में कमी (अनुमानित)।",
-          withoutExposure: 75,
-          withExposure: 30,
+          action: "निजी वाहन की जगह मेट्रो, बस या कारपूल चुनें",
+          why: "कम वाहन यात्रा से सड़क किनारे उत्सर्जन घटता है।",
+          impact: "दैनिक यात्रा का उत्सर्जन कम होता है।",
+          ...rComm,
         },
       ],
       communityActions: [
         {
-          action: "अपनी RWA/मोहल्ला ग्रुप में खुले में कचरा जलाने पर रोक की अपील साझा करें",
-          why: "आस-पास जलने वाला कचरा पूरे मोहल्ले के AQI को तुरंत बिगाड़ देता है।",
-          impact: "लगभग ~20–35% तक स्थानीय स्मॉग स्पाइक्स कम होने की संभावना (अनुमानित)।",
-          withoutExposure: 65,
-          withExposure: 42,
+          action: "RWA ग्रुप में खुले में कचरा न जलाने की अपील साझा करें",
+          why: "खुले में कचरा जलाने से पूरे मोहल्ले का AQI तेजी से बढ़ता है।",
+          impact: "स्थानीय धुएं के झोंकों को रोकने में मदद मिलती है।",
+          ...rPrev,
         },
         {
-          action: "निर्माण स्थलों पर धूल ढकने और पानी छिड़कने के लिए नगर निकाय को रिपोर्ट करें",
-          why: "खुली मिट्टी और सीमेंट की धूल PM10 को बढ़ाती है।",
-          impact: "लगभग ~20–30% तक सड़क किनारे की धूल में कमी (अनुमानित)।",
-          withoutExposure: 60,
-          withExposure: 42,
-        },
-        {
-          action: "पड़ोस के बुजुर्गों और अस्थमा पीड़ितों को उच्च AQI अलर्ट भेजें",
-          why: "समय पर चेतावनी मिलने से वे बाहर निकलना टाल सकते हैं।",
-          impact: "लगभग ~25–40% तक संवेदनशील लोगों के जोखिम में कमी (अनुमानित)।",
-          withoutExposure: 70,
-          withExposure: 42,
+          action: "बुजुर्ग और अस्थमा पीड़ित पड़ोसियों को उच्च AQI अलर्ट भेजें",
+          why: "समय पर जानकारी मिलने से वे बाहर निकलना टाल सकते हैं।",
+          impact: "संवेदनशील पड़ोसियों को समय पर सावधानी बरतने में मदद मिलती है।",
+          ...rPrev,
         },
       ],
       warningSigns: [
-        "आराम करते समय भी सांस फूलना या घरघराहट (wheezing) होना",
+        "आराम करते समय भी सांस फूलना या घरघराहट होना",
         "सीने में जकड़न, दर्द या लगातार तेज खांसी",
-        "होंठ या नाखून नीले पड़ना या अत्यधिक चक्कर आना",
         "अस्थमा इन्हेलर लेने के बाद भी राहत न मिलना — तुरंत डॉक्टर से मिलें",
       ],
     };
   }
 
   if (lang === "kn") {
+    if (isGoodOrSatisfactory) {
+      return {
+        riskSummary: `${city} ನಲ್ಲಿ ಇಂದು AQI ${aqi} (${aqiData.category}) ಆಗಿದೆ—ಗಾಳಿ ಶುದ್ಧವಾಗಿದ್ದು ಹೊರಾಂಗಣ ಚಟುವಟಿಕೆಗಳಿಗೆ ಉತ್ತಮವಾಗಿದೆ. ಮನೆಯೊಳಗೆ ತಾಜಾ ಗಾಳಿ ಬರಲು ಕಿಟಕಿಗಳನ್ನು ತೆರೆಯಿರಿ.`,
+        dailyRoutine: [
+          {
+            action: "ಬೆಳಿಗ್ಗೆ ಅಥವಾ ಸಂಜೆ ಹೊರಾಂಗಣ ನಡಿಗೆ ಮತ್ತು ಮಕ್ಕಳ ಆಟಕ್ಕೆ ಸಮಯ ನೀಡಿ",
+            why: "ಶುದ್ಧ AQI ಇರುವಾಗ ಹೊರಾಂಗಣ ವ್ಯಾಯಾಮ ಆರೋಗ್ಯಕ್ಕೆ ಉತ್ತಮವಾಗಿದೆ.",
+            impact: "ಸುರಕ್ಷಿತ ಹೊರಾಂಗಣ ಚಟುವಟಿಕೆಗೆ ಉತ್ತಮ ಗಾಳಿ.",
+            ...rVent,
+          },
+          {
+            action: "ದಿನಕ್ಕೆ ಎರಡು ಬಾರಿ ಕಿಟಕಿಗಳನ್ನು ತೆರೆದು ತಾಜಾ ಗಾಳಿ ಒಳಬರಲು ಬಿಡಿ",
+            why: "ನೈಸರ್ಗಿಕ ಗಾಳಿಯಾಡುವಿಕೆಯಿಂದ ಒಳಾಂಗಣದ CO2 ಹೊರಹೋಗುತ್ತದೆ.",
+            impact: "ಮನೆಯೊಳಗಿನ ಗಾಳಿ ತಾಜಾವಾಗಿರುತ್ತದೆ.",
+            ...rVent,
+          },
+        ],
+        indoorHacks: [
+          {
+            action: "ಅಡುಗೆ ಮಾಡುವಾಗ ಎಕ್ಸಾಸ್ಟ್ ಫ್ಯಾನ್ ಆನ್ ಮಾಡಿ",
+            why: "ಶುದ್ಧ ದಿನಗಳಲ್ಲೂ ಅಡುಗೆ ಹೊಗೆ ಒಳಾಂಗಣ ಗಾಳಿಯನ್ನು ಹಾಳುಮಾಡಬಹುದು.",
+            impact: "ಅಡುಗೆಮನೆ ಹೊಗೆ ಹರಡುವುದನ್ನು ತಡೆಯುತ್ತದೆ.",
+            ...rCook,
+          },
+          {
+            action: "ನಿಯಮಿತವಾಗಿ ಒದ್ದೆ ಬಟ್ಟೆಯಿಂದ ನೆಲ ಒರೆಸಿ",
+            why: "ಧೂಳು ಗಾಳಿಯಲ್ಲಿ ಹಾರುವುದನ್ನು ತಡೆಯಲು ಇದು ಸುಲಭ ಉಪಾಯ.",
+            impact: "ಒಳಾಂಗಣ ಧೂಳು ಕಡಿಮೆ ಇರುತ್ತದೆ.",
+            ...rMop,
+          },
+        ],
+        sustainableAlternatives: [
+          {
+            action: "ಸಣ್ಣ ದೂರಕ್ಕೆ ನಡಿಗೆ, ಸೈಕಲ್ ಅಥವಾ ಮೆಟ್ರೋ ಬಳಸಿ",
+            why: "ವಾಹನ ಹೊಗೆ ಕಡಿಮೆಯಾದರೆ ನಗರದ ಗಾಳಿ ಶುದ್ಧವಾಗಿರುತ್ತದೆ.",
+            impact: "ದೈನಂದಿನ ಪ್ರಯಾಣ ಮಾಲಿನ್ಯ ತಗ್ಗುತ್ತದೆ.",
+            ...rComm,
+          },
+          {
+            action: "ಒಣ ಎಲೆ ಅಥವಾ ಕಸ ಸುಡುವ ಬದಲು ಕಾಂಪೋಸ್ಟ್ ಮಾಡಿ",
+            why: "ಕಸ ಸುಡುವಿಕೆ ಸ್ಥಳೀಯ AQI ಅನ್ನು ತಕ್ಷಣ ಹದಗೆಡಿಸುತ್ತದೆ.",
+            impact: "ನೆರೆಹೊರೆಯ ಹೊಗೆಯನ್ನು ತಡೆಯುತ್ತದೆ.",
+            ...rPrev,
+          },
+        ],
+        communityActions: [
+          {
+            action: "RWA ಗುಂಪಿನಲ್ಲಿ ಕಸ ಸುಡದಂತೆ ಜಾಗೃತಿ ಹಂಚಿಕೊಳ್ಳಿ",
+            why: "ತಡೆಗಟ್ಟುವಿಕೆಯಿಂದ ಗಾಳಿಯ ಗುಣಮಟ್ಟ ಉತ್ತಮವಾಗಿರುತ್ತದೆ.",
+            impact: "ಸ್ಥಳೀಯ ಶುದ್ಧ ಗಾಳಿಯನ್ನು ಕಾಪಾಡಲು ಸಹಾಯ ಮಾಡುತ್ತದೆ.",
+            ...rPrev,
+          },
+          {
+            action: "ನಿರ್ಮಾಣ ಧೂಳು ಮುಚ್ಚಿಡಲು ನೆರೆಯವರಿಗೆ ತಿಳಿಸಿ",
+            why: "ತೆರೆದ ಧೂಳು ರಸ್ತೆಯ PM10 ಅನ್ನು ಹೆಚ್ಚಿಸುತ್ತದೆ.",
+            impact: "ಸ್ಥಳೀಯ ಧೂಳನ್ನು ತಗ್ಗಿಸುತ್ತದೆ.",
+            ...rPrev,
+          },
+        ],
+        warningSigns: [
+          "ವಿಶ್ರಾಂತಿಯಲ್ಲಿರುವಾಗಲೂ ಉಸಿರಾಟದ ತೊಂದರೆ ಅಥವಾ ಉಬ್ಬಸ",
+          "ಎದೆ ಬಿಗಿತ ಅಥವಾ ನಿರಂತರ ಕೆಮ್ಮು",
+          "ಲಕ್ಷಣಗಳು ಮುಂದುವರಿದರೆ ತಕ್ಷಣ ವೈದ್ಯರನ್ನು ಭೇಟಿ ಮಾಡಿ",
+        ],
+      };
+    }
+
     return {
-      riskSummary: `${city} ನಲ್ಲಿ ಇಂದು AQI ${aqiData.aqi} (${aqiData.category}) ಆಗಿದೆ. ${hasVulnerable ? "ಮಕ್ಕಳು, ಹಿರಿಯರು ಮತ್ತು ಅಸ್ತಮಾ ಇರುವವರಿಗೆ ಇದು ವಿಶೇಷವಾಗಿ ಎಚ್ಚರಿಕೆಯ ಮಟ್ಟವಾಗಿದೆ" : "ಹೊರಾಂಗಣ ಚಟುವಟಿಕೆಗಳಲ್ಲಿ ಎಚ್ಚರಿಕೆ ಅಗತ್ಯವಿದೆ"}. ಚಳಿಗಾಲದ ತಾಪಮಾನ ವಿಲೋಮತೆಯಿಂದ ಬೆಳಿಗ್ಗೆ ಮತ್ತು ಸಂಜೆ ಹೊಗೆ ನೆಲದ ಹತ್ತಿರವೇ ಉಳಿಯುತ್ತದೆ.`,
+      riskSummary: `${city} ನಲ್ಲಿ ಇಂದು AQI ${aqi} (${aqiData.category}) ಆಗಿದೆ. ${hasVulnerable ? "ಮಕ್ಕಳು, ಹಿರಿಯರು ಮತ್ತು ಅಸ್ತಮಾ ಇರುವವರಿಗೆ ಇದು ಎಚ್ಚರಿಕೆಯ ಮಟ್ಟವಾಗಿದೆ" : "ಹೊರಾಂಗಣ ಚಟುವಟಿಕೆಗಳಲ್ಲಿ ಎಚ್ಚರಿಕೆ ಅಗತ್ಯವಿದೆ"}.`,
       dailyRoutine: [
         {
-          action: "ಬೆಳಿಗ್ಗೆ 6–9 ಮತ್ತು ಸಂಜೆ 6–9 ಗಂಟೆಯ ಹೊರಗಿನ ವ್ಯಾಯಾಮವನ್ನು ತಪ್ಪಿಸಿ",
-          why: "ತಾಪಮಾನ ವಿಲೋಮತೆಯಿಂದ ಬೆಳಿಗ್ಗೆ ಮತ್ತು ಸಂಜೆ PM2.5 ಮಟ್ಟ ಗರಿಷ್ಠವಾಗಿರುತ್ತದೆ.",
-          impact: "ಸುಮಾರು ~40–55% ಕಡಿಮೆ ಕಲುಷಿತ ಗಾಳಿ ಉಸಿರಾಟ (ಅಂದಾಜು).",
-          withoutExposure: isSevere ? 90 : 65,
-          withExposure: isSevere ? 45 : 30,
+          action: "ಬೆಳಿಗ್ಗೆ 6–9 ಮತ್ತು ಸಂಜೆ 6–9 ಗಂಟೆಯ ತೀವ್ರ ಹೊರಾಂಗಣ ವ್ಯಾಯಾಮ ತಪ್ಪಿಸಿ",
+          why: "ತಾಪಮಾನ ವಿಲೋಮತೆಯಿಂದ ಬೆಳಿಗ್ಗೆ ಮತ್ತು ಸಂಜೆ PM2.5 ನೆಲದ ಹತ್ತಿರವೇ ಇರುತ್ತದೆ.",
+          impact: "ಹೆಚ್ಚಿನ ಮಾಲಿನ್ಯದ ಸಮಯದಲ್ಲಿ ಹೊರಾಂಗಣ ಅಪಾಯ ತಪ್ಪುತ್ತದೆ.",
+          ...rPeak,
         },
         {
-          action: `${profile.commute === "wfh" ? "ಮನೆಯಿಂದ ಕೆಲಸ ಮಾಡುವಾಗ ಕಿಟಕಿಗಳನ್ನು ಮುಚ್ಚಿ" : "ಪ್ರಯಾಣದ ವೇಳೆ ಸರಿಯಾಗಿ ಹೊಂದಿಕೊಳ್ಳುವ N95/KN95 ಮಾಸ್ಕ್ ಧರಿಸಿ"}`,
-          why: "ರಸ್ತೆಯ ವಾಹನ ಹೊಗೆ ಮತ್ತು ಧೂಳು ಶ್ವಾಸಕೋಶಕ್ಕೆ ನೇರವಾಗಿ ಸೇರುತ್ತದೆ.",
-          impact: "ಸುಮಾರು ~85–90% ಸೂಕ್ಷ್ಮ PM2.5 ಕಣಗಳನ್ನು ತಡೆಯುತ್ತದೆ (ಅಂದಾಜು).",
-          withoutExposure: 85,
-          withExposure: 20,
+          action: "ಹೊರಗೆ ಹೋಗುವಾಗ ಸರಿಯಾಗಿ ಹೊಂದಿಕೊಳ್ಳುವ N95 ಅಥವಾ FFP2 ಮಾಸ್ಕ್ ಧರಿಸಿ",
+          why: "ಬಟ್ಟೆ ಅಥವಾ ಸರ್ಜಿಕಲ್ ಮಾಸ್ಕ್ PM2.5 ತಡೆಯುವುದಿಲ್ಲ; N95/FFP2 ಮಾತ್ರ ಸೂಕ್ಷ್ಮ ಕಣಗಳನ್ನು ತಡೆಯುತ್ತದೆ.",
+          impact: "ಪ್ರಯಾಣದ ವೇಳೆ ಸೂಕ್ಷ್ಮ ಕಣಗಳ ಉಸಿರಾಟವನ್ನು ತಡೆಯುತ್ತದೆ.",
+          ...rMask,
         },
         {
           action: "ಮಧ್ಯಾಹ್ನ 1–3 ಗಂಟೆಯ ನಡುವೆ 15–20 ನಿಮಿಷ ಮಾತ್ರ ಕಿಟಕಿ ತೆರೆಯಿರಿ",
-          why: "ಮಧ್ಯಾಹ್ನ ಬಿಸಿಲಿನಿಂದ ಗಾಳಿ ಮೇಲಕ್ಕೆ ಏರುವುದರಿಂದ ಹೊರಗಿನ ಗಾಳಿ ಸ್ವಲ್ಪ ಶುದ್ಧವಾಗಿರುತ್ತದೆ.",
-          impact: "ಸುಮಾರು ~25–35% ಒಳಾಂಗಣ ಹಳೆಯ ಗಾಳಿ ಕಡಿಮೆಯಾಗುತ್ತದೆ (ಅಂದಾಜು).",
-          withoutExposure: 60,
-          withExposure: 38,
-        },
-        {
-          action: "ಹೊರಗಿನಿಂದ ಬಂದ ತಕ್ಷಣ ಮುಖ ತೊಳೆದು ಬಿಸಿ ನೀರು ಕುಡಿಯಿರಿ",
-          why: "ಗಂಟಲು ಮತ್ತು ಮೂಗಿನ ಕಿರಿಕಿರಿಯನ್ನು ತಗ್ಗಿಸಲು ಇದು ಸಹಾಯ ಮಾಡುತ್ತದೆ.",
-          impact: "ಸುಮಾರು ~15–25% ಗಂಟಲು ಕಿರಿಕಿರಿ ಕಡಿಮೆಯಾಗುತ್ತದೆ (ಅಂದಾಜು).",
-          withoutExposure: 55,
-          withExposure: 40,
+          why: "ಮಧ್ಯಾಹ್ನ ಗಾಳಿ ಮೇಲಕ್ಕೆ ಏರುವುದರಿಂದ ಹೊರಗಿನ ಗಾಳಿ ಸ್ವಲ್ಪ ಶುದ್ಧವಾಗಿರುತ್ತದೆ.",
+          impact: "ಒಳಾಂಗಣ ಗಾಳಿಯನ್ನು ಬದಲಿಸಲು ಸಹಾಯ ಮಾಡುತ್ತದೆ.",
+          ...rVent,
         },
       ],
       indoorHacks: [
@@ -179,32 +276,22 @@ export function generateFallbackPlan(
           action:
             profile.budget === "low"
               ? "ಟೇಬಲ್ ಫ್ಯಾನ್ + MERV-13 ಫಿಲ್ಟರ್‌ನಿಂದ DIY Corsi-Rosenthal ಬಾಕ್ಸ್ ಮಾಡಿ"
-              : "ಮಲಗುವ ಕೋಣೆಯಲ್ಲಿ HEPA ಏರ್ ಪ್ಯೂರಿಫೈಯರ್ ಅಥವಾ DIY ಬಾಕ್ಸ್ ಬಳಸಿ",
-          why: "ಮುಚ್ಚಿದ ಕೋಣೆಯಲ್ಲಿ ಗಾಳಿಯನ್ನು ಫಿಲ್ಟರ್ ಮಾಡುವುದರಿಂದ PM2.5 ವೇಗವಾಗಿ ಕಡಿಮೆಯಾಗುತ್ತದೆ.",
-          impact: "ಸುಮಾರು ~50–70% ಕೋಣೆಯ PM2.5 ಕಡಿಮೆಯಾಗುತ್ತದೆ (ಅಂದಾಜು).",
-          withoutExposure: 80,
-          withExposure: 28,
+              : "ಮಲಗುವ ಕೋಣೆಯಲ್ಲಿ HEPA ಏರ್ ಪ್ಯೂರಿಫೈಯರ್ ಬಳಸಿ",
+          why: "ಮುಚ್ಚಿದ ಕೋಣೆಯಲ್ಲಿ ನಿರಂತರ ಫಿಲ್ಟರೇಶನ್ PM2.5 ಅನ್ನು ತಗ್ಗಿಸುತ್ತದೆ.",
+          impact: "ಮಲಗುವ ಕೋಣೆಯ ಗಾಳಿಯನ್ನು ಶುದ್ಧವಾಗಿಡುತ್ತದೆ.",
+          ...rPuri,
         },
         {
           action: "ಪೊರಕೆ ಬದಲು ಪ್ರತಿದಿನ ಒದ್ದೆ ಬಟ್ಟೆಯಿಂದ ನೆಲ ಒರೆಸಿ",
           why: "ಒಣ ಪೊರಕೆಯಿಂದ ನೆಲದ ಧೂಳು ಮತ್ತೆ ಗಾಳಿಯಲ್ಲಿ ಹಾರುತ್ತದೆ.",
-          impact: "ಸುಮಾರು ~30–40% ಒಳಾಂಗಣ ಧೂಳು ಕಡಿಮೆಯಾಗುತ್ತದೆ (ಅಂದಾಜು).",
-          withoutExposure: 65,
-          withExposure: 40,
+          impact: "ಒಳಾಂಗಣ ಧೂಳನ್ನು ತಗ್ಗಿಸುತ್ತದೆ.",
+          ...rMop,
         },
         {
           action: "ಬಾಗಿಲು ಮತ್ತು ಕಿಟಕಿಗಳ ಸಂದುಗಳಿಗೆ ಒದ್ದೆ ಟವೆಲ್ ಅಥವಾ ಸೀಲ್ ಇರಿಸಿ",
           why: "ಹೊರಗಿನ ಹೊಗೆ ಸಣ್ಣ ಸಂದುಗಳ ಮೂಲಕ ಒಳಗೆ ಬರುತ್ತದೆ.",
-          impact: "ಸುಮಾರು ~20–35% ಹೊಗೆ ಒಳಬರುವುದನ್ನು ತಡೆಯುತ್ತದೆ (ಅಂದಾಜು).",
-          withoutExposure: 70,
-          withExposure: 48,
-        },
-        {
-          action: "ಮನೆಯೊಳಗೆ ಅಗರಬತ್ತಿ ಅಥವಾ ಸೊಳ್ಳೆ ಕಾಯಿಲ್ ಹಚ್ಚುವುದನ್ನು ನಿಲ್ಲಿಸಿ",
-          why: "ಮುಚ್ಚಿದ ಕೋಣೆಯಲ್ಲಿ ಹೊಗೆ PM2.5 ಮಟ್ಟವನ್ನು ತೀವ್ರವಾಗಿ ಹೆಚ್ಚಿಸುತ್ತದೆ.",
-          impact: "ಸುಮಾರು ~30–50% ಹೆಚ್ಚುವರಿ ಒಳಾಂಗಣ ಹೊಗೆ ತಪ್ಪುತ್ತದೆ (ಅಂದಾಜು).",
-          withoutExposure: 75,
-          withExposure: 35,
+          impact: "ಹೊರಗಿನ ಹೊಗೆ ಒಳಬರುವುದನ್ನು ನಿಧಾನಗೊಳಿಸುತ್ತದೆ.",
+          ...rSeal,
         },
       ],
       sustainableAlternatives: [
@@ -212,130 +299,238 @@ export function generateFallbackPlan(
           action:
             profile.fuel === "wood-biomass"
               ? "ಸೌದೆ ಬದಲು LPG ಅಥವಾ ಇಂಡಕ್ಷನ್ ಸ್ಟವ್ ಬಳಸಿ"
-              : "ಅಡುಗೆ ಮಾಡುವಾಗ ಎಕ್ಸಾಸ್ಟ್ ಫ್ಯಾನ್ ಆನ್ ಮಾಡಿ ಮತ್ತು ಪಾತ್ರೆ ಮುಚ್ಚಿ ಬೇಯಿಸಿ",
-          why: "ಅಡುಗೆ ಹೊಗೆ ಮನೆಯೊಳಗಿನ ವಾಯು ಮಾಲಿನ್ಯಕ್ಕೆ ದೊಡ್ಡ ಕಾರಣವಾಗಿದೆ.",
-          impact: "ಸುಮಾರು ~70–80% ಅಡುಗೆಮನೆ ಹೊಗೆ ಕಡಿಮೆಯಾಗುತ್ತದೆ (ಅಂದಾಜು).",
-          withoutExposure: 85,
-          withExposure: 22,
+              : "ಅಡುಗೆ ಮಾಡುವಾಗ ಎಕ್ಸಾಸ್ಟ್ ಫ್ಯಾನ್ ಆನ್ ಮಾಡಿ",
+          why: "ಅಡುಗೆ ಹೊಗೆ ಒಳಾಂಗಣ ಮಾಲಿನ್ಯವನ್ನು ಹೆಚ್ಚಿಸುತ್ತದೆ.",
+          impact: "ಅಡುಗೆಮನೆ ಹೊಗೆ ಕಡಿಮೆಯಾಗುತ್ತದೆ.",
+          ...rCook,
         },
         {
           action: "ಸ್ವಂತ ವಾಹನದ ಬದಲು ಮೆಟ್ರೋ, ಬಸ್ ಅಥವಾ ಕಾರ್‌ಪೂಲ್ ಬಳಸಿ",
-          why: "ವಾಹನಗಳ ಹೊಗೆಯು ನಗರದ PM2.5 ಮತ್ತು NO2 ಅನ್ನು ಹೆಚ್ಚಿಸುತ್ತದೆ.",
-          impact: "ಸುಮಾರು ~30–45% ಪ್ರಯಾಣ ಮಾಲಿನ್ಯ ಕಡಿಮೆಯಾಗುತ್ತದೆ (ಅಂದಾಜು).",
-          withoutExposure: 70,
-          withExposure: 40,
-        },
-        {
-          action: "ಒಣ ಎಲೆ ಅಥವಾ ಕಸವನ್ನು ಸುಡುವ ಬದಲು ಕಾಂಪೋಸ್ಟ್ ಮಾಡಿ",
-          why: "ತೆರೆದ ಕಸ ಸುಡುವಿಕೆ ವಿಷಕಾರಿ ಹೊಗೆಯನ್ನು ಉಂಟುಮಾಡುತ್ತದೆ.",
-          impact: "ಸುಮಾರು ~50–65% ಸ್ಥಳೀಯ ಹೊಗೆ ಕಡಿಮೆಯಾಗುತ್ತದೆ (ಅಂದಾಜು).",
-          withoutExposure: 75,
-          withExposure: 30,
+          why: "ವಾಹನಗಳ ಹೊಗೆಯು ನಗರದ PM2.5 ಅನ್ನು ಹೆಚ್ಚಿಸುತ್ತದೆ.",
+          impact: "ಪ್ರಯಾಣ ಮಾಲಿನ್ಯ ತಗ್ಗುತ್ತದೆ.",
+          ...rComm,
         },
       ],
       communityActions: [
         {
-          action: "ನಿಮ್ಮ RWA/ನೆರೆಹೊರೆಯ ಗುಂಪಿನಲ್ಲಿ ಕಸ ಸುಡದಂತೆ ಮನವಿ ಮಾಡಿ",
-          why: "ಹತ್ತಿರದಲ್ಲಿ ಕಸ ಸುಟ್ಟರೆ ಇಡೀ ಬಡಾವಣೆಯ AQI ಹದಗೆಡುತ್ತದೆ.",
-          impact: "ಸುಮಾರು ~20–35% ಸ್ಥಳೀಯ ಹೊಗೆ ಏರಿಕೆ ತಪ್ಪುತ್ತದೆ (ಅಂದಾಜು).",
-          withoutExposure: 65,
-          withExposure: 42,
-        },
-        {
-          action: "ನಿರ್ಮಾಣ ಸ್ಥಳಗಳಲ್ಲಿ ಧೂಳು ನಿಯಂತ್ರಣಕ್ಕೆ ಸ್ಥಳೀಯ ಸಂಸ್ಥೆಗೆ ದೂರು ನೀಡಿ",
-          why: "ತೆರೆದ ಮಣ್ಣು ಮತ್ತು ಸಿಮೆಂಟ್ ಧೂಳು PM10 ಅನ್ನು ಹೆಚ್ಚಿಸುತ್ತದೆ.",
-          impact: "ಸುಮಾರು ~20–30% ರಸ್ತೆ ಧೂಳು ಕಡಿಮೆಯಾಗುತ್ತದೆ (ಅಂದಾಜು).",
-          withoutExposure: 60,
-          withExposure: 42,
+          action: "RWA ಗುಂಪಿನಲ್ಲಿ ಕಸ ಸುಡದಂತೆ ಮನವಿ ಮಾಡಿ",
+          why: "ಹತ್ತಿರದಲ್ಲಿ ಕಸ ಸುಟ್ಟರೆ ಬಡಾವಣೆಯ AQI ಹದಗೆಡುತ್ತದೆ.",
+          impact: "ಸ್ಥಳೀಯ ಹೊಗೆಯನ್ನು ತಡೆಯಲು ಸಹಾಯ ಮಾಡುತ್ತದೆ.",
+          ...rPrev,
         },
         {
           action: "ಹಿರಿಯರು ಮತ್ತು ಅಸ್ತಮಾ ಇರುವ ನೆರೆಯವರಿಗೆ ಹೆಚ್ಚಿನ AQI ಎಚ್ಚರಿಕೆ ಕಳುಹಿಸಿ",
-          why: "ಸಮಯಕ್ಕೆ ಮುನ್ನ ಎಚ್ಚರಿಕೆ ಸಿಕ್ಕರೆ ಅವರು ಹೊರಗೆ ಹೋಗುವುದನ್ನು ತಪ್ಪಿಸಬಹುದು.",
-          impact: "ಸುಮಾರು ~25–40% ದುರ್ಬಲರ ಅಪಾಯ ಕಡಿಮೆಯಾಗುತ್ತದೆ (ಅಂದಾಜು).",
-          withoutExposure: 70,
-          withExposure: 42,
+          why: "ಮುನ್ನೆಚ್ಚರಿಕೆ ಇದ್ದರೆ ಅವರು ಹೊರಗೆ ಹೋಗುವುದನ್ನು ತಪ್ಪಿಸಬಹುದು.",
+          impact: "ದುರ್ಬಲ ನೆರೆಯವರಿಗೆ ಸಮಯಕ್ಕೆ ಮುನ್ನ ಸಹಾಯವಾಗುತ್ತದೆ.",
+          ...rPrev,
         },
       ],
       warningSigns: [
         "ವಿಶ್ರಾಂತಿಯಲ್ಲಿರುವಾಗಲೂ ಉಸಿರಾಟದ ತೊಂದರೆ ಅಥವಾ ಉಬ್ಬಸ",
-        "ಎದೆ ಬಿಗಿತ, ನೋವು ಅಥವಾ ನಿರಂತರ ತೀವ್ರ ಕೆಮ್ಮು",
-        "ತುಟಿ ಅಥವಾ ಉಗುರು ನೀಲಿ ಬಣ್ಣಕ್ಕೆ ತಿರುಗುವುದು ಅಥವಾ ತಲೆಸುತ್ತು",
+        "ಎದೆ ಬಿಗಿತ, ನೋವು ಅಥವಾ ನಿರಂತರ ಕೆಮ್ಮು",
         "ಇನ್ಹೇಲರ್ ಬಳಸಿದ ನಂತರವೂ ಸುಧಾರಣೆ ಇಲ್ಲದಿದ್ದರೆ ತಕ್ಷಣ ವೈದ್ಯರನ್ನು ಭೇಟಿ ಮಾಡಿ",
       ],
     };
   }
 
-  // Default English deterministic plan
+  // English: Good / Satisfactory (AQI <= 100)
+  if (isGoodOrSatisfactory) {
+    return {
+      riskSummary: `${city} is at AQI ${aqi} (${aqiData.category}, ${aqiData.dominantPollutant}) today—air quality is clean and safe for normal outdoor activities. Keep windows open for fresh airflow and focus on low-emission habits that keep local air clean.`,
+      dailyRoutine: [
+        {
+          action: "Enjoy outdoor walks, exercise, and children's play as usual",
+          why: "At Good/Satisfactory AQI levels, outdoor activity is safe and healthy for most households.",
+          impact: "Safe conditions for outdoor movement without needing respiratory masks.",
+          ...rVent,
+        },
+        {
+          action: "Open windows twice a day for natural cross-ventilation",
+          why: "Fresh outdoor air flushes out indoor CO2, humidity, and cooking fumes.",
+          impact: "Natural airflow keeps indoor air fresh without running purifiers.",
+          ...rVent,
+        },
+      ],
+      indoorHacks: [
+        {
+          action:
+            profile.fuel === "wood-biomass"
+              ? "Switch from wood/biomass to LPG or induction when possible"
+              : "Run the kitchen exhaust fan or open a nearby window while cooking",
+          why: "Even on clean-air days, indoor cooking smoke is a primary source of room particulates.",
+          impact: "Prevents cooking fumes from lingering in living areas.",
+          ...rCook,
+        },
+        {
+          action: "Wet-mop floors regularly instead of dry sweeping",
+          why: "Wet mopping captures settled dust rather than kicking it back into the air.",
+          impact: "Keeps indoor dust levels low.",
+          ...rMop,
+        },
+      ],
+      sustainableAlternatives: [
+        {
+          action:
+            profile.commute === "car" || profile.commute === "two-wheeler"
+              ? "Use metro, bus, walking, or cycling for short neighbourhood trips"
+              : "Keep combining errands or using shared transit",
+          why: "Lower tailpipe emissions help keep your city's AQI in the Good/Satisfactory range.",
+          impact: "Reduces local roadside emissions.",
+          ...rComm,
+        },
+        {
+          action: "Compost dry leaves and kitchen waste instead of burning",
+          why: "Open burning quickly degrades air quality for surrounding blocks.",
+          impact: "Prevents avoidable neighbourhood smoke.",
+          ...rPrev,
+        },
+      ],
+      communityActions: [
+        {
+          action: `Share a no-burning reminder in your ${city} RWA or housing group`,
+          why: "Prevention on clean days helps avoid sudden local pollution spikes.",
+          impact: "Supports cleaner shared neighbourhood air.",
+          ...rPrev,
+        },
+        {
+          action: "Encourage covering loose construction soil or sand nearby",
+          why: "Uncovered piles increase coarse PM10 dust when wind picks up.",
+          impact: "Reduces street-level dust.",
+          ...rPrev,
+        },
+      ],
+      warningSigns: [
+        "Persistent cough, wheezing, or shortness of breath even on clean-air days",
+        "Chest tightness or unusual fatigue during light activity",
+        "If asthma symptoms flare, follow your doctor's action plan or seek care",
+      ],
+    };
+  }
+
+  // English: Moderate (101-200)
+  if (isModerate) {
+    return {
+      riskSummary: `${city} is at AQI ${aqi} (${aqiData.category}, ${aqiData.dominantPollutant}). Most people can continue normal routines, while ${hasVulnerable ? "children, elderly members, and anyone with asthma" : "sensitive individuals"} should avoid heavy traffic roads during peak hours.`,
+      dailyRoutine: [
+        {
+          action: "Keep outdoor exercise away from busy main roads during rush hour",
+          why: "Roadside exhaust concentrates particulates right along traffic corridors.",
+          impact: "Avoids peak roadside particle exposure.",
+          ...rPeak,
+        },
+        {
+          action:
+            hasVulnerable
+              ? "Carry a fitted N95/FFP2 mask for sensitive members in heavy traffic"
+              : "Keep an N95/FFP2 mask handy if commuting through congested junctions",
+          why: "Cloth and surgical masks do not block fine PM2.5; N95/FFP2 masks filter fine particles effectively.",
+          impact: "Protects airways during high-traffic commutes.",
+          ...rMask,
+        },
+        {
+          action: "Ventilate rooms during midday (12–3 PM) when traffic is lighter",
+          why: "Midday dispersion lowers ambient particle buildup.",
+          impact: "Refreshes indoor air while limiting traffic fumes.",
+          ...rVent,
+        },
+      ],
+      indoorHacks: [
+        {
+          action: "Wet-mop floors and wipe dusty surfaces with a damp cloth",
+          why: "Prevents settled outdoor dust from resuspending indoors.",
+          impact: "Lowers indoor dust exposure.",
+          ...rMop,
+        },
+        {
+          action: "Run kitchen exhaust while cooking and avoid indoor incense or coils",
+          why: "Indoor combustion adds unnecessary fine particles.",
+          impact: "Keeps indoor air cleaner.",
+          ...rCook,
+        },
+      ],
+      sustainableAlternatives: [
+        {
+          action: "Shift 2–3 weekly trips to metro, bus, or carpooling",
+          why: "Fewer private vehicle trips reduce local PM2.5 and NO2.",
+          impact: "Lowers household commute emissions.",
+          ...rComm,
+        },
+        {
+          action: "Compost dry leaves instead of open burning",
+          why: "Open fires create localized smoke plumes.",
+          impact: "Prevents neighbourhood smoke.",
+          ...rPrev,
+        },
+      ],
+      communityActions: [
+        {
+          action: `Report open waste burning in ${city} to your local municipal helpline`,
+          why: "Stopping small fires prevents AQI from climbing into the Poor band.",
+          impact: "Helps curb local smoke sources.",
+          ...rPrev,
+        },
+        {
+          action: "Check in on elderly or asthmatic neighbours on hazy mornings",
+          why: "Early awareness helps sensitive neighbours plan errands for midday.",
+          impact: "Helps vulnerable neighbours reduce peak exposure.",
+          ...rPrev,
+        },
+      ],
+      warningSigns: [
+        "Wheezing, chest tightness, or shortness of breath",
+        "A cough that worsens at night or after commuting",
+        "Rescue inhaler not giving usual relief — consult a doctor",
+      ],
+    };
+  }
+
+  // English: Poor / Very Poor / Severe (201+)
   return {
-    riskSummary: `${city} is currently at AQI ${aqiData.aqi} (${aqiData.category}, ${aqiData.dominantPollutant}), which poses ${isModeratePlus ? "significant respiratory strain" : "mild to moderate irritation"}${hasVulnerable ? ", especially for your household's vulnerable members" : ""}. ${isSevere ? "Avoid outdoor exertion and seal indoor spaces tightly during morning and evening temperature inversions." : "Time outdoor trips carefully and keep indoor air clean."}`,
+    riskSummary: `${city} is at AQI ${aqi} (${aqiData.category}, ${aqiData.dominantPollutant}), which poses high respiratory strain${hasVulnerable ? ", especially for your household's vulnerable members" : ""}. Avoid dawn/dusk outdoor exertion, use N95/FFP2 masks outdoors, and filter indoor air.`,
     dailyRoutine: [
       {
-        action:
-          "Avoid outdoor walks or exercise during dawn (6–9 AM) and dusk (6–9 PM)",
-        why: "Cooler temperature inversions trap vehicle exhaust and PM2.5 close to street level.",
-        impact: "Approx. ~40–55% lower peak particle inhalation (approximate estimate).",
-        withoutExposure: isSevere ? 90 : 65,
-        withExposure: isSevere ? 42 : 28,
+        action: "Avoid outdoor walks or exercise during dawn (6–9 AM) and dusk (6–9 PM)",
+        why: "Cooler temperature inversions trap vehicle exhaust and PM2.5 near street level.",
+        impact: "Avoids peak inversion particle inhalation.",
+        ...rPeak,
       },
       {
         action:
           profile.commute === "wfh"
-            ? "Keep windows shut during peak rush hours while working from home"
-            : `Wear a snug N95/KN95 mask during your ${profile.commute} commute`,
-        why: `Traffic corridors concentrate fine ${aqiData.dominantPollutant} particles right at breathing height.`,
-        impact: "Approx. ~85–90% reduction in inhaled fine particles (approximate estimate).",
-        withoutExposure: 85,
-        withExposure: 18,
+            ? "Keep windows shut during rush hours; wear an N95/FFP2 mask if stepping out"
+            : `Wear a snug N95 or FFP2 mask during your ${profile.commute} commute`,
+        why: "Cloth and surgical masks do not block PM2.5; only N95/FFP2 respirators filter fine particles.",
+        impact: "Substantially reduces inhaled fine PM2.5 during outdoor travel.",
+        ...rMask,
       },
       {
         action: "Ventilate briefly for 15–20 minutes only around 1–3 PM",
-        why: "Midday warmth lifts the inversion layer so outdoor air is relatively cleaner.",
-        impact: "Approx. ~25–35% reduction in stale indoor CO2 without spiking PM2.5 (approximate estimate).",
-        withoutExposure: 60,
-        withExposure: 38,
-      },
-      {
-        action:
-          profile.members.children || profile.members.elderly
-            ? "Keep children and elderly indoors during peak haze; rinse face/nose after returning home"
-            : "Rinse face, eyes, and nasal passages with plain water after commuting",
-        why: "Clearing settled particulates reduces airway and eye irritation.",
-        impact: "Approx. ~15–25% reduction in throat and nasal irritation (approximate estimate).",
-        withoutExposure: 55,
-        withExposure: 40,
+        why: "Midday warmth lifts the inversion layer so outdoor air is relatively less stagnant.",
+        impact: "Refreshes indoor air while limiting smog entry.",
+        ...rVent,
       },
     ],
     indoorHacks: [
       {
         action:
           profile.budget === "low"
-            ? "Build a DIY Corsi-Rosenthal box (box/table fan + MERV-13 filter taped securely)"
-            : "Run a HEPA purifier in the main sleeping room (or a DIY Corsi-Rosenthal box)",
+            ? "Build a DIY Corsi-Rosenthal box (table/box fan + MERV-13 filter taped securely)"
+            : "Run a true HEPA (H13) purifier in the main sleeping room",
         why: "Continuous indoor filtration captures fine PM2.5 that seeps in through gaps.",
-        impact: "Approx. ~50–70% drop in bedroom PM2.5 within an hour (approximate estimate).",
-        withoutExposure: 80,
-        withExposure: 26,
+        impact: "Lowers bedroom PM2.5 concentration overnight.",
+        ...rPuri,
       },
       {
         action: "Wet-mop floors daily instead of dry sweeping",
         why: "Dry brooms kick settled toxic dust back into the breathing zone.",
-        impact: "Approx. ~30–40% lower resuspended indoor dust (approximate estimate).",
-        withoutExposure: 65,
-        withExposure: 38,
+        impact: "Prevents dust resuspension indoors.",
+        ...rMop,
       },
       {
         action: "Seal window and door gaps with damp towels or foam weatherstripping",
         why: `In a ${profile.homeType}, unsealed frames let outdoor smog drift in overnight.`,
-        impact: "Approx. ~20–35% less outdoor smog infiltration (approximate estimate).",
-        withoutExposure: 72,
-        withExposure: 46,
-      },
-      {
-        action: "Pause indoor incense (agarbatti), candles, and mosquito coils",
-        why: "Combustion indoors can push room PM2.5 higher than busy street levels.",
-        impact: "Approx. ~30–50% reduction in indoor combustion spikes (approximate estimate).",
-        withoutExposure: 75,
-        withExposure: 35,
+        impact: "Slows outdoor smog infiltration.",
+        ...rSeal,
       },
     ],
     sustainableAlternatives: [
@@ -343,58 +538,40 @@ export function generateFallbackPlan(
         action:
           profile.fuel === "wood-biomass"
             ? "Transition from wood/biomass to LPG or an induction cooktop"
-            : "Cook with lids on and run an exhaust fan (or crack a nearby kitchen window briefly)",
+            : "Cook with lids on and run an exhaust fan",
         why: "Cooking smoke and biomass burning are major sources of indoor fine particulates.",
-        impact: "Approx. ~70–80% lower indoor cooking smoke exposure (approximate estimate).",
-        withoutExposure: 85,
-        withExposure: 22,
+        impact: "Cuts indoor cooking smoke exposure.",
+        ...rCook,
       },
       {
         action:
           profile.commute === "car" || profile.commute === "two-wheeler"
-            ? "Shift 2–3 trips a week to metro, bus, or carpooling"
-            : "Keep tires properly inflated and combine errands into one trip",
-        why: "Fewer tailpipe trips directly cut local PM2.5 and NO2 emissions.",
-        impact: "Approx. ~30–45% lower per-person commute emissions (approximate estimate).",
-        withoutExposure: 70,
-        withExposure: 40,
-      },
-      {
-        action: "Compost dry leaves and kitchen waste instead of open burning",
-        why: "Open waste burning releases dense smoke and toxic fumes into nearby homes.",
-        impact: "Approx. ~50–65% fewer neighbourhood smoke spikes (approximate estimate).",
-        withoutExposure: 75,
-        withExposure: 30,
+            ? "Shift trips to metro, bus, or carpooling where possible"
+            : "Combine essential errands into a single midday trip",
+        why: "Fewer tailpipe trips reduce local PM2.5 and NO2 emissions.",
+        impact: "Reduces per-person commute emissions.",
+        ...rComm,
       },
     ],
     communityActions: [
       {
-        action: `Post a no-burning pledge in your ${city} RWA or neighbourhood WhatsApp group`,
-        why: "A single night trash fire can spike PM2.5 for several blocks around it.",
-        impact: "Approx. ~20–35% fewer hyperlocal smoke episodes (approximate estimate).",
-        withoutExposure: 65,
-        withExposure: 42,
-      },
-      {
-        action: "Report uncovered construction dust or open burning to your municipal helpline",
-        why: "Water sprinkling and green-netting dust piles curb coarse PM10.",
-        impact: "Approx. ~20–30% lower street-level dust resuspension (approximate estimate).",
-        withoutExposure: 60,
-        withExposure: 42,
+        action: `Post a no-burning pledge in your ${city} RWA or neighbourhood group`,
+        why: "A single night trash fire spikes PM2.5 for several blocks around it.",
+        impact: "Helps prevent hyperlocal smoke spikes.",
+        ...rPrev,
       },
       {
         action: "Check on elderly or asthmatic neighbours when AQI crosses 200",
         why: "Early alerts help vulnerable neighbours reschedule errands and stay indoors.",
-        impact: "Approx. ~25–40% lower high-risk exposure for vulnerable neighbours (approximate estimate).",
-        withoutExposure: 70,
-        withExposure: 42,
+        impact: "Helps vulnerable neighbours avoid high-risk outdoor trips.",
+        ...rPrev,
       },
     ],
     warningSigns: [
       "Shortness of breath, wheezing, or noisy breathing even while resting",
-      "Chest tightness, chest pain, or a persistent cough that worsens at night",
+      "Chest tightness, chest pain, or a persistent cough worsening at night",
       "Bluish lips or fingernails, unusual drowsiness, or dizziness",
-      "Asthma rescue inhaler not providing normal relief — seek urgent medical care",
+      "Asthma rescue inhaler not providing normal relief — see a doctor immediately",
     ],
   };
 }
@@ -406,12 +583,12 @@ export function generateFallbackWhatIf(
   lang: Language
 ): string {
   if (lang === "hi") {
-    return `${profile.city} (AQI ${aqiData.aqi}) में इन बदलावों से आपके परिवार का अनुमानित दैनिक जोखिम ${result.baselineExposure}/100 से घटकर ${result.projectedExposure}/100 (~${result.exposureReductionPct}% कम संपर्क) और घरेलू उत्सर्जन लगभग ~${result.emissionsReductionPct}% कम हो सकता है।`;
+    return `${profile.city} (AQI ${aqiData.aqi}) में इन बदलावों से आपके परिवार का सापेक्ष जोखिम सूचकांक ${result.baselineExposure} से घटकर ${result.projectedExposure} (~${result.exposureReductionPct}% कम) और साप्ताहिक उत्सर्जन लगभग ~${result.emissionsReductionPct}% कम हो सकता है।`;
   }
   if (lang === "kn") {
-    return `${profile.city} (AQI ${aqiData.aqi}) ನಲ್ಲಿ ಈ ಬದಲಾವಣೆಗಳಿಂದ ನಿಮ್ಮ ಕುಟುಂಬದ ಅಂದಾಜು ದೈನಂದಿನ ಅಪಾಯ ${result.baselineExposure}/100 ರಿಂದ ${result.projectedExposure}/100 ಕ್ಕೆ (~${result.exposureReductionPct}% ಕಡಿಮೆ) ಇಳಿಯಬಹುದು.`;
+    return `${profile.city} (AQI ${aqiData.aqi}) ನಲ್ಲಿ ಈ ಬದಲಾವಣೆಗಳಿಂದ ನಿಮ್ಮ ಕುಟುಂಬದ ಅಪಾಯ ಸೂಚ್ಯಂಕ ${result.baselineExposure} ರಿಂದ ${result.projectedExposure} ಕ್ಕೆ (~${result.exposureReductionPct}% ಕಡಿಮೆ) ಇಳಿಯಬಹುದು.`;
   }
-  return `In ${profile.city} at AQI ${aqiData.aqi}, combining these choices could lower your household's approximate exposure score from ${result.baselineExposure}/100 to ${result.projectedExposure}/100 (~${result.exposureReductionPct}% reduction) while cutting household emissions by roughly ~${result.emissionsReductionPct}% (approximate estimate).`;
+  return `In ${profile.city} at AQI ${aqiData.aqi}, combining these choices lowers your household's relative exposure index from ${result.baselineExposure} to ${result.projectedExposure} (~${result.exposureReductionPct}% lower) and cuts weekly household emissions by roughly ~${result.emissionsReductionPct}%.`;
 }
 
 export function generateFallbackChatReply(
@@ -428,15 +605,21 @@ export function generateFallbackChatReply(
     if (lang === "kn") {
       return "ನಾನು ವಾಯು ಗುಣಮಟ್ಟ, ಹೊಗೆ ರಕ್ಷಣೆ ಮತ್ತು ಮನೆಯ ಶುದ್ಧ ಗಾಳಿಗೆ ಸಂಬಂಧಿಸಿದ ಪ್ರಶ್ನೆಗಳಿಗೆ ಮಾತ್ರ ಸಹಾಯ ಮಾಡಬಲ್ಲೆ.";
     }
-    return "I can only help with air quality, smog protection, and household clean-air questions. Ask me about masks, indoor air hacks, school/commute safety, or purifiers.";
+    return "I can only help with air quality, smog protection, and household clean-air questions. Please ask a question related to air quality and respiratory safety.";
   }
 
   const lower = message.toLowerCase();
   if (lower.includes("purifier") || lower.includes("8000") || lower.includes("diy")) {
-    return `For a ${profile.budget} budget in ${profile.city} (AQI ${aqiData.aqi}), look for a true HEPA (H13) purifier with a CADR matching your bedroom size, or build a DIY Corsi-Rosenthal box (a standard fan + MERV-13 filter) for roughly ~₹1,500–2,500 — it can cut room PM2.5 by ~50–70% (approximate estimate).`;
+    return `For a ${profile.budget} budget in ${profile.city} (AQI ${aqiData.aqi}), look for a true HEPA (H13) purifier sized for your bedroom, or build a DIY Corsi-Rosenthal box (a standard fan + MERV-13 filter) for roughly ₹1,500–2,500.`;
   }
   if (lower.includes("school") || lower.includes("child") || lower.includes("kid")) {
-    return `At AQI ${aqiData.aqi} (${aqiData.category}) in ${profile.city}, ${aqiData.aqi > 300 ? "keep young children indoors as much as possible and skip outdoor sports/assembly" : "children can attend school with a well-fitted N95/KF94 mask during the commute and indoor-only recess"}. Watch for coughing or wheezing and consult a doctor if symptoms appear.`;
+    if (aqiData.aqi <= 100) {
+      return `At AQI ${aqiData.aqi} (${aqiData.category}) in ${profile.city}, air quality is safe for normal school attendance and outdoor play.`;
+    }
+    return `At AQI ${aqiData.aqi} (${aqiData.category}) in ${profile.city}, ${aqiData.aqi > 300 ? "keep young children indoors as much as possible and skip outdoor sports" : "children can attend school with a well-fitted N95/FFP2 mask during the commute and indoor recess"}. Consult a doctor if coughing or wheezing appears.`;
   }
-  return `In ${profile.city} (AQI ${aqiData.aqi}, ${aqiData.category}), focus on wearing an N95 mask outdoors, avoiding dawn/dusk inversion hours, and wet-mopping + sealing window gaps indoors. (Offline fallback response — add a valid GEMINI_API_KEY for live AI answers.)`;
+  if (aqiData.aqi <= 100) {
+    return `In ${profile.city} (AQI ${aqiData.aqi}, ${aqiData.category}), air quality is good today—you can enjoy normal outdoor activities and open windows for fresh air.`;
+  }
+  return `In ${profile.city} (AQI ${aqiData.aqi}, ${aqiData.category}), focus on wearing a fitted N95/FFP2 mask outdoors, avoiding dawn/dusk inversion hours, and wet-mopping indoors.`;
 }

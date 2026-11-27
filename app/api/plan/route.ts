@@ -3,14 +3,32 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { generateFallbackPlan } from "@/lib/fallback";
 import { generateWithFallbackModels } from "@/lib/gemini";
+import { getImpactFromRule, inferRuleKeyFromText } from "@/lib/impact";
 import { buildAirPlanPrompt, buildRepairPrompt } from "@/lib/prompts";
 import {
   AirPlanSchema,
+  type AirPlan,
   type AqiData,
   type HouseholdProfile,
   type Language,
   type PlanApiResponse,
+  type PlanItem,
 } from "@/lib/types";
+
+function normalizePlanWithRules(plan: AirPlan, aqi: number): AirPlan {
+  const mapItem = (item: PlanItem): PlanItem => {
+    const ruleKey = inferRuleKeyFromText(`${item.action} ${item.why}`, aqi);
+    const { withoutExposure, withExposure } = getImpactFromRule(ruleKey, aqi);
+    return { ...item, withoutExposure, withExposure };
+  };
+  return {
+    ...plan,
+    dailyRoutine: plan.dailyRoutine.slice(0, 3).map(mapItem),
+    indoorHacks: plan.indoorHacks.slice(0, 3).map(mapItem),
+    sustainableAlternatives: plan.sustainableAlternatives.slice(0, 2).map(mapItem),
+    communityActions: plan.communityActions.slice(0, 2).map(mapItem),
+  };
+}
 
 interface PlanRequestBody {
   profile: HouseholdProfile;
@@ -92,7 +110,7 @@ export async function POST(request: Request) {
       const retryValidation = AirPlanSchema.safeParse(retryParsed);
       if (retryValidation.success) {
         const resp: PlanApiResponse = {
-          plan: retryValidation.data,
+          plan: normalizePlanWithRules(retryValidation.data, aqiData.aqi),
           mode: "gemini",
           model: usedModel,
         };
@@ -102,7 +120,7 @@ export async function POST(request: Request) {
     }
 
     const resp: PlanApiResponse = {
-      plan: validation.data,
+      plan: normalizePlanWithRules(validation.data, aqiData.aqi),
       mode: "gemini",
       model: usedModel,
     };
