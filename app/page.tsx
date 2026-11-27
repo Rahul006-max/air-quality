@@ -41,7 +41,7 @@ const DEFAULT_AQI: AqiData = {
   category: "Very Poor",
   dominantPollutant: "PM2.5",
   stationName: "Delhi (manual estimate)",
-  timestamp: new Date().toISOString(),
+  timestamp: "",
   source: "manual",
   city: "Delhi",
 };

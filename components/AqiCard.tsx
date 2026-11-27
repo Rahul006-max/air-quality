@@ -1,6 +1,7 @@
 "use client";
 
 import { RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
 import { getIndianAqiCategory } from "@/lib/aqi";
 import { UI_COPY } from "@/lib/i18n";
 import type { AqiData, Language } from "@/lib/types";
@@ -16,11 +17,15 @@ interface AqiCardProps {
 
 const ARC_LENGTH = Math.PI * 106;
 
-function formatRelativeTime(iso: string, justNowLabel: string): string {
-  const diffSec = Math.max(
-    0,
-    Math.round((Date.now() - new Date(iso).getTime()) / 1000)
-  );
+function formatRelativeTime(
+  iso: string,
+  nowMs: number | null,
+  justNowLabel: string
+): string {
+  if (!iso || nowMs === null) return justNowLabel;
+  const parsed = new Date(iso).getTime();
+  if (Number.isNaN(parsed)) return justNowLabel;
+  const diffSec = Math.max(0, Math.round((nowMs - parsed) / 1000));
   if (diffSec < 60) return justNowLabel;
   const mins = Math.floor(diffSec / 60);
   if (mins < 60) return `${mins}m ago`;
@@ -37,6 +42,16 @@ export function AqiCard({
   onManualChange,
 }: AqiCardProps) {
   const t = UI_COPY[language];
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    const init = setTimeout(() => setNowMs(Date.now()), 0);
+    const interval = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => {
+      clearTimeout(init);
+      clearInterval(interval);
+    };
+  }, [aqiData.timestamp]);
   const category = getIndianAqiCategory(aqiData.aqi);
   const clamped = Math.min(500, Math.max(0, aqiData.aqi));
   const dashOffset = ARC_LENGTH * (1 - clamped / 500);
@@ -154,7 +169,8 @@ export function AqiCard({
         </div>
 
         <p className="mt-1 text-sm text-[var(--muted)]">
-          {t.lastUpdated}: {formatRelativeTime(aqiData.timestamp, t.justNow)}
+          {t.lastUpdated}:{" "}
+          {formatRelativeTime(aqiData.timestamp, nowMs, t.justNow)}
         </p>
       </div>
 
